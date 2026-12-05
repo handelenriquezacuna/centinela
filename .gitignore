@@ -49,3 +49,5 @@ CLAUDE.md
 pruebas/e2e/trazas/
 # Respaldos de la base en modalidad A (D-74): archivos .gz y manifiestos; nunca al repo.
 /respaldos/
+# Salida por omision de mongodump: trae system.users.bson con los hashes de usuarios.
+/dump/
