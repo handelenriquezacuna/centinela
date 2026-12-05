@@ -2,7 +2,7 @@
  * Formatos de Costa Rica para la SPA: el equivalente de app/api/formatos.py.
  *
  * La API manda dinero como entero de colones y fechas en UTC; aqui se traducen al
- * presentar, igual que en las plantillas HTMX:
+ * presentar, igual que `app/api/formatos.py`:
  *
  * - montos: `₡750.000` (punto de miles, nunca centimos: SINPE Movil no los opera). Un
  *   monto que no es entero no se formatea: se devuelve vacio, para que un flotante

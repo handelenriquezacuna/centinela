@@ -63,7 +63,7 @@ a los otros tres a la vez.
 | `scripts/semilla/`, `app/generador/` | A |
 | `app/deteccion/` | B |
 | `scripts/procedimientos/` | A |
-| `app/plantillas/`, `app/estaticos/` | C |
+| `frontend/`, `app/estaticos/` | C |
 
 ### Por qué el reparto cambia entre etapas
 

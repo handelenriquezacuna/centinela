@@ -1,8 +1,8 @@
-"""T-57: el rezago de D1 en `/estado` y el aviso del panel, sin Mongo.
+"""T-57: el rezago de D1 en `/estado` y el aviso del panel (`/api/v1/deteccion/rezago`), sin Mongo.
 
 El supervisor se inyecta con una tarea D1 trivial y una medicion cargada a mano: lo que
-se prueba es el contrato (campo de `/estado`, umbral configurable, texto accesible del
-aviso), no la consulta, que prueba `pruebas/integracion/prueba_rezago_mongo.py`.
+se prueba es el contrato (campo de `/estado`, umbral configurable, aviso que
+dibuja la SPA), no la consulta, que prueba `pruebas/integracion/prueba_rezago_mongo.py`.
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
 from app.api.dependencias import dep_supervisor
-from app.api.rutas.paginas import antiguedad_legible
+from app.api.formatos import antiguedad_legible
 from app.deteccion.d1 import NOMBRE_D1
 from app.main import crear_aplicacion
 from app.nucleo.config import obtener_ajustes
@@ -95,11 +95,10 @@ async def prueba_solo_con_atraso_el_aviso_lo_dice_sin_inventar_un_conteo(
     """La red de seguridad: el conteo dice 0 (ids fuera de orden) pero D1 va atrasada."""
     supervisor.registrar_rezago(NOMBRE_D1, 0, None, AHORA, atraso_segundos=125.0)
 
-    texto = (await cliente.get("/panel/rezago")).text
+    aviso = (await cliente.get("/api/v1/deteccion/rezago")).json()
 
-    assert "Detección atrasada" in texto
-    assert "va unos 2 min detrás de la ingesta" in texto
-    assert "transacciones por evaluar" not in texto
+    assert aviso["atrasada"] is True and aviso["por_conteo"] is False
+    assert aviso["atraso_legible"] == "2 min"
 
 
 @pytest.mark.asyncio
@@ -108,10 +107,10 @@ async def prueba_con_conteo_y_atraso_gana_el_mensaje_del_conteo(
 ) -> None:
     supervisor.registrar_rezago(NOMBRE_D1, _umbral() + 1, None, AHORA, atraso_segundos=125.0)
 
-    texto = (await cliente.get("/panel/rezago")).text
+    aviso = (await cliente.get("/api/v1/deteccion/rezago")).json()
 
-    assert "transacciones por evaluar" in texto
-    assert "detrás de la ingesta" not in texto
+    assert aviso["atrasada"] is True and aviso["por_conteo"] is True
+    assert aviso["pendientes"] == _umbral() + 1
 
 
 @pytest.mark.asyncio
@@ -121,7 +120,7 @@ async def prueba_en_el_umbral_de_atraso_no_hay_aviso(
     desde = obtener_ajustes().deteccion.rezago_aviso_atraso_segundos
     supervisor.registrar_rezago(NOMBRE_D1, 0, None, AHORA, atraso_segundos=desde)
 
-    assert "Detección atrasada" not in (await cliente.get("/panel/rezago")).text
+    assert (await cliente.get("/api/v1/deteccion/rezago")).json()["atrasada"] is False
 
 
 @pytest.mark.asyncio
@@ -143,13 +142,13 @@ async def prueba_el_aviso_aparece_sobre_el_umbral_con_cantidad_y_estimado(
         supervisor.contar_evaluada(NOMBRE_D1)
     supervisor.registrar_rezago(NOMBRE_D1, pendientes, 9e6, AHORA, monotono=104.0)
 
-    respuesta = await cliente.get("/panel/rezago")
+    respuesta = await cliente.get("/api/v1/deteccion/rezago")
 
     assert respuesta.status_code == 200
-    assert "Detección atrasada" in respuesta.text
-    assert f"{pendientes} transacciones por evaluar" in respuesta.text
-    assert "unos 5 s para ponerse al día" in respuesta.text
-    assert "hace" not in respuesta.text  # nada de la fecha de negocio
+    aviso = respuesta.json()
+    assert aviso["atrasada"] is True and aviso["por_conteo"] is True
+    assert aviso["pendientes"] == pendientes
+    assert aviso["estimado"] == "5 s"  # la SPA dice "unos 5 s para ponerse al dia"
 
     fila = next(
         t for t in (await cliente.get("/estado")).json()["tareas"] if t["nombre"] == NOMBRE_D1
@@ -163,9 +162,10 @@ async def prueba_sin_ritmo_medido_el_aviso_lo_dice(
 ) -> None:
     supervisor.registrar_rezago(NOMBRE_D1, _umbral() + 1, 125.0, AHORA)
 
-    texto = (await cliente.get("/panel/rezago")).text
+    aviso = (await cliente.get("/api/v1/deteccion/rezago")).json()
 
-    assert "todavía sin ritmo medido" in texto
+    assert aviso["atrasada"] is True
+    assert aviso["segundos_para_ponerse_al_dia"] is None and aviso["estimado"] == ""
 
 
 @pytest.mark.asyncio
@@ -175,28 +175,12 @@ async def prueba_en_el_umbral_o_debajo_no_hay_aviso(
 ) -> None:
     supervisor.registrar_rezago(NOMBRE_D1, _umbral() + delta, 10.0, AHORA)
 
-    assert "Detección atrasada" not in (await cliente.get("/panel/rezago")).text
+    assert (await cliente.get("/api/v1/deteccion/rezago")).json()["atrasada"] is False
 
 
 @pytest.mark.asyncio
 async def prueba_sin_medicion_no_hay_aviso(cliente: AsyncClient) -> None:
-    assert "Detección atrasada" not in (await cliente.get("/panel/rezago")).text
-
-
-@pytest.mark.asyncio
-async def prueba_el_panel_trae_la_region_accesible_con_polling_suave(
-    cliente: AsyncClient,
-) -> None:
-    # El panel pide su cola a Mongo; aqui solo se mira el HTML de la region del aviso,
-    # que no depende de ella. Se lee la plantilla renderizada por la pagina real.
-    from pathlib import Path
-
-    plantilla = (
-        Path(__file__).resolve().parents[2] / "app" / "plantillas" / "paginas" / "panel.html"
-    ).read_text(encoding="utf-8")
-    assert 'id="aviso-rezago"' in plantilla
-    assert 'role="status"' in plantilla and 'aria-live="polite"' in plantilla
-    assert 'hx-get="/panel/rezago"' in plantilla and "every 10s" in plantilla
+    assert (await cliente.get("/api/v1/deteccion/rezago")).json()["atrasada"] is False
 
 
 def prueba_la_antiguedad_se_lee_en_la_unidad_mayor() -> None:

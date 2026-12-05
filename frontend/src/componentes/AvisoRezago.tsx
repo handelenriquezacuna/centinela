@@ -6,8 +6,7 @@ import type { AvisoRezago as Aviso } from "../api/tipos";
 const CADA_MS = 10_000;
 
 /**
- * Aviso de D1 atrasado (T-57): GET /api/v1/deteccion/rezago cada 10 s, como el fragmento
- * HTMX. La region `role="status"` existe siempre para que el lector de pantalla anuncie
+ * Aviso de D1 atrasado (T-57): GET /api/v1/deteccion/rezago cada 10 s. La region `role="status"` existe siempre para que el lector de pantalla anuncie
  * el aviso cuando aparece; vacia mientras D1 esta al dia. Se muestra si los pendientes pasan
  * `aviso_desde` (dice el conteo) o si el atraso en segundos pasa `aviso_atraso_desde` (dice
  * cuanto va detras de la ingesta): el atraso no depende del orden de los ids.

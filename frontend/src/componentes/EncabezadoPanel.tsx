@@ -19,7 +19,7 @@ interface Propiedades {
 
 /**
  * Titulo, estado del canal, conmutador de vista y botones del panel. Las dos vistas lo
- * comparten: los mismos ids (`estado-canal`, `aviso-nuevas`) que la pantalla HTMX.
+ * comparten: los mismos ids (`estado-canal`, `aviso-nuevas`) que usan las e2e.
  */
 export function EncabezadoPanel({
   vista,

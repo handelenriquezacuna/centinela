@@ -74,7 +74,7 @@ async def cliente_respaldos(
     monkeypatch.setenv("CENTINELA_MONGO__BASE", BASE_RESPALDADA)
     monkeypatch.setenv("CENTINELA_RESPALDOS__DIRECTORIO", str(tmp_path / "respaldos"))
     obtener_ajustes.cache_clear()
-    creada = crear_aplicacion("htmx")
+    creada = crear_aplicacion()
     async with LifespanManager(creada) as gestionada, AsyncClient(
         transport=ASGITransport(app=gestionada.app),
         base_url="http://pruebas",

@@ -1,4 +1,4 @@
-"""Las rutas de pagina cuando `portal.interfaz` es `spa` (T-61, D-60 a D-63).
+"""Las rutas de pagina del portal: la SPA React (T-61, D-60 a D-63; unica interfaz desde T-68).
 
 La SPA React se construye con `python tareas.py front` (`npm run build` en `frontend/`) y
 queda en `app/estaticos/spa/` (ignorada por git). Su JavaScript y su CSS salen del montaje
@@ -6,14 +6,10 @@ queda en `app/estaticos/spa/` (ignorada por git). Su JavaScript y su CSS salen d
 que React Router dibuje la pantalla que corresponde a la URL. Recargar `/detalle/ALR-001`
 funciona porque el servidor responde esa ruta con la misma pagina.
 
-Las rutas son exactamente las de pagina del portal HTMX, con el mismo metodo y la misma
-plantilla: la tabla de permisos no cambia de una interfaz a la otra. El guardia corre
+Cada ruta de pagina tiene su entrada en la tabla de permisos. El guardia corre
 antes que estas funciones, asi que sin sesion la pagina redirige a `/login?siguiente=...`
-igual que hoy, y con un rol sin permiso devuelve el `index.html` con estado 403 (la SPA
+y con un rol sin permiso devuelve el `index.html` con estado 403 (la SPA
 muestra su pantalla de acceso denegado; ver `app/api/sesion.py`).
-
-`spa` es la interfaz por omision desde T-67. Con `htmx` (el respaldo hasta T-68) este
-router no se registra y nada de aqui corre.
 """
 
 from __future__ import annotations
@@ -27,7 +23,7 @@ from app.modelos.alertas import RolAgente
 
 RUTA_SPA = Path(__file__).resolve().parents[2] / "estaticos" / "spa"
 
-# Las paginas de la SPA. Las mismas plantillas que declara la tabla de permisos.
+# Las paginas de la SPA, con la misma plantilla de ruta que declara la tabla de permisos.
 PAGINAS_SPA: tuple[str, ...] = (
     "/",
     "/login",
@@ -73,10 +69,9 @@ INICIO_POR_ROL: dict[RolAgente, str] = {
 
 SIN_BUILD = (
     "<!doctype html><html lang=\"es\"><meta charset=\"utf-8\"><title>Centinela</title>"
-    "<main><h1>Falta construir la interfaz</h1><p>portal.interfaz es <code>spa</code> "
-    "pero no existe <code>app/estaticos/spa/index.html</code>. Correr "
-    "<code>python tareas.py front</code> y recargar, o arrancar con "
-    "<code>CENTINELA_PORTAL__INTERFAZ=htmx</code> para usar el respaldo.</p></main></html>"
+    "<main><h1>Falta construir la interfaz</h1><p>No existe "
+    "<code>app/estaticos/spa/index.html</code>. Correr "
+    "<code>python tareas.py front</code> y recargar.</p></main></html>"
 )
 
 enrutador = APIRouter(include_in_schema=False)

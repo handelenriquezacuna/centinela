@@ -1,9 +1,8 @@
 """Recorrido de referencia de la SPA (T-61): entrar y ver llegar una alerta sola al panel.
 
-Contra `servidor_e2e` (la SPA, interfaz por omision desde T-67): navegador -> index.html de la SPA -> API
+Contra `servidor_e2e` (la SPA): navegador -> index.html de la SPA -> API
 JSON -> Mongo, y el canal SSE JSON empujando la alerta que escribe D1. Es la pantalla
-modelo para la fase 2: los selectores son por rol, etiqueta accesible o `data-*`, igual
-que en las e2e HTMX, para que la misma prueba sirva cuando la SPA pase a ser la unica.
+modelo: los selectores son por rol, etiqueta accesible o `data-*`.
 """
 
 from __future__ import annotations

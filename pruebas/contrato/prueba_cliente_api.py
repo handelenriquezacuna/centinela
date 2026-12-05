@@ -235,7 +235,7 @@ async def prueba_insistir_con_el_mismo_enlace_se_limita(anonimo: AsyncClient, re
 async def prueba_la_pagina_del_cliente_es_publica_y_no_cacheable(aplicacion: FastAPI) -> None:
     from app.main import crear_aplicacion
 
-    spa = crear_aplicacion("spa")
+    spa = crear_aplicacion()
     async with LifespanManager(spa) as gestionada, AsyncClient(
         transport=ASGITransport(app=gestionada.app), base_url="http://pruebas"
     ) as http:

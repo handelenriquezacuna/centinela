@@ -7,8 +7,8 @@ import { AvisoSesion } from "./AvisoSesion";
 import { MenuPrincipal } from "./MenuPrincipal";
 
 /**
- * Encabezado y navegacion del portal, con las mismas clases que la plantilla HTMX
- * (`encabezado`, `nav-portal`, `sesion-agente`), asi que `centinela.css` los viste igual.
+ * Encabezado y navegacion del portal, con las clases `encabezado`, `nav-portal` y
+ * `sesion-agente`, que `centinela.css` viste.
  * La navegacion sale de la sesion (GET /api/v1/sesion), no de una lista propia; el logotipo
  * lleva a la pagina de inicio del rol (`sesion.inicio`).
  *

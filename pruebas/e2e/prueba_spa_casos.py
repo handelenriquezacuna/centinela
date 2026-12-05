@@ -1,9 +1,9 @@
 """Recorrido 9 en la SPA (T-67): la vista por cuenta destino y el lote (T-56).
 
-El par de `htmx/prueba_casos.py`, contra el servidor principal (la SPA): el mismo caso de
+Contra el servidor principal (la SPA): el caso de
 tres victimas hacia 6033-9001, la misma confirmacion en un `<dialog>` modal y el mismo
 `POST /api/v1/alertas/transiciones`, donde cada alerta pasa sola por la maquina de estados.
-La vista por alerta y su recuerdo (localStorage en la SPA, cookie en HTMX) estan en
+La vista por alerta y su recuerdo (localStorage) estan en
 `prueba_spa_cola_busqueda.py`.
 """
 

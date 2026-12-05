@@ -1,8 +1,8 @@
 """Sankey del recorrido del dinero (T-55): la geometria, en Python puro.
 
 Recibe la red de mulas (`RedMulas`, la misma que sirve `GET /api/v1/red-mulas/{cuenta}`) y
-devuelve posiciones, anchos y trazados en pixeles. La plantilla `paginas/sankey.html`
-solo dibuja lo que este modulo calcula: no hay JavaScript ni ninguna consulta aqui.
+devuelve posiciones, anchos y trazados en pixeles. La SPA
+(`frontend/src/componentes/RecorridoDinero.tsx`) solo dibuja lo que este modulo calcula: no hay JavaScript ni ninguna consulta aqui.
 
 Reglas del dibujo:
 
@@ -83,7 +83,7 @@ class _Nodo:
 
 @dataclass
 class Sankey:
-    """Lo que la plantilla dibuja. Todo en px enteros salvo los montos (colones enteros)."""
+    """Lo que la SPA dibuja. Todo en px enteros salvo los montos (colones enteros)."""
 
     ancho: int
     alto: int

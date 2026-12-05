@@ -175,26 +175,3 @@ async def prueba_sin_sesion_es_401(aplicacion: FastAPI, repo: RepoLecturaFalso) 
         respuesta = await anonimo.get(RUTA)
 
     assert respuesta.status_code == 401
-
-
-@pytest.mark.asyncio
-async def prueba_la_pagina_del_respaldo_htmx_muestra_la_misma_lista(
-    cliente: AsyncClient, repo: RepoLecturaFalso
-) -> None:
-    respuesta = await cliente.get("/notificaciones", headers=encabezados_de("supervisor"))
-
-    assert respuesta.status_code == 200
-    html = respuesta.text
-    assert "<h1>Notificaciones</h1>" in html
-    assert "al menos una vez" in html
-    assert "ALR-000001" in html and "₡280.000" in html and "Maria Rodriguez Vargas" in html
-    assert "Fallido" in html and "ConnectionRefusedError" in html
-    assert 'href="/notificaciones"' in html, "la entrada del menu del supervisor"
-
-
-@pytest.mark.asyncio
-async def prueba_el_menu_del_agente_no_trae_notificaciones(cliente: AsyncClient) -> None:
-    respuesta = await cliente.get("/panel", headers=encabezados_de("agente"))
-
-    assert respuesta.status_code == 200
-    assert 'href="/notificaciones"' not in respuesta.text

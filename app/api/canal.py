@@ -10,7 +10,7 @@ commit. Lo que fija:
 | `id` del evento | El token de reanudacion del change stream, codificado en base64url |
 | Reanudacion | `resumeAfter` con ese token, con el MISMO pipeline y las MISMAS opciones |
 | Token inservible | Evento `resincronizar`, y el panel vuelve a pedir su cola a `GET /api/v1/alertas` |
-| Cuerpo | Un fragmento HTML listo para insertar, no JSON |
+| Cuerpo | JSON (`app/api/canal_json.py`); este modulo solo fija el bucle y el `id` |
 
 **La garantia, dicha con precision:** no se reproduce cada evento historico, se
 reconstruye el estado de la cola. Si el token sirve, el panel recibe lo que se perdio
@@ -18,14 +18,12 @@ mientras estaba desconectado; si no sirve, recibe `resincronizar` y vuelve a ped
 cola completa. Para un panel de trabajo eso es lo correcto: el agente quiere su cola
 como esta ahora, no la repeticion de cada transicion por la que paso.
 
-**Sobre `data` y el HTML, que es un detalle con trampa.** El cuerpo tiene que llegar
-verbatim, porque HTMX lo inserta en el DOM: si se serializara como JSON llegaria
-entrecomillado y el panel pintaria las comillas. En `sse-starlette` 3.4.11 la clase
-`ServerSentEvent` escribe `data` tal cual (`str(self.data)`, sin `json.dumps`), y la
-que serializa es su hermana `JSONServerSentEvent`. Entonces la regla operativa aqui es:
-**`ServerSentEvent` si, `JSONServerSentEvent` nunca.** Hay dos pruebas que lo sostienen
-en vez de confiar en el recuerdo de una version: una lee los bytes del evento y exige
-el HTML sin comillas, y otra falla si este modulo importa la variante JSON.
+**Sobre `data`, que es un detalle con trampa.** El cuerpo tiene que llegar verbatim.
+En `sse-starlette` 3.4.11 la clase `ServerSentEvent` escribe `data` tal cual
+(`str(self.data)`, sin `json.dumps`), y la que serializa es su hermana
+`JSONServerSentEvent`. Entonces la regla operativa aqui es: **`ServerSentEvent` si,
+`JSONServerSentEvent` nunca**; el JSON se escribe en `canal_json.py` con un solo
+serializador. Hay una prueba que falla si este modulo importa la variante JSON.
 """
 
 from __future__ import annotations
@@ -39,7 +37,6 @@ from typing import Any
 
 from sse_starlette import ServerSentEvent
 
-from app.api.fragmentos import fragmento_alerta
 from app.repos.flujo_alertas import (
     CambioAlerta,
     ProtocoloFlujoAlertas,
@@ -48,8 +45,8 @@ from app.repos.flujo_alertas import (
 
 registro_log = logging.getLogger("centinela.canal")
 
-# Nombres de evento. El panel se suscribe por nombre (`sse-swap="alerta"`), asi que
-# renombrarlos rompe el portal en silencio.
+# Nombres de evento. La SPA se suscribe por nombre (`addEventListener("alerta", ...)`), asi
+# que renombrarlos rompe el portal en silencio.
 EVENTO_ALERTA = "alerta"
 EVENTO_RESINCRONIZAR = "resincronizar"
 
@@ -110,27 +107,6 @@ def evento_apertura(*, reintento_ms: int, reanudado: bool) -> ServerSentEvent:
     )
 
 
-def evento_alerta(cambio: CambioAlerta) -> ServerSentEvent:
-    """Una alerta, como fragmento HTML, con el token de reanudacion como `id`."""
-    return ServerSentEvent(
-        data=fragmento_alerta(cambio.documento or {}, operacion=cambio.operacion),
-        event=EVENTO_ALERTA,
-        id=id_desde_token(cambio.token),
-    )
-
-
-def evento_resincronizar(motivo: str) -> ServerSentEvent:
-    """El token ya no sirve: el panel tiene que volver a pedir su cola.
-
-    `id=""` no es un descuido. Segun la especificacion de SSE, un campo `id` vacio
-    pone el ultimo identificador del navegador en cadena vacia, asi que la siguiente
-    reconexion NO vuelve a mandar el token muerto. Sin esto, el navegador insistiria
-    con el mismo `Last-Event-ID` en cada reconexion y pediria resincronizar para
-    siempre.
-    """
-    return ServerSentEvent(data=motivo, event=EVENTO_RESINCRONIZAR, id="")
-
-
 ConstructorAlerta = Callable[[CambioAlerta], ServerSentEvent | None]
 ConstructorResincronizar = Callable[[str], ServerSentEvent]
 
@@ -140,8 +116,8 @@ async def eventos_de_alertas(
     *,
     id_ultimo_evento: str | None = None,
     reintento_ms: int,
-    construir_alerta: ConstructorAlerta = evento_alerta,
-    construir_resincronizar: ConstructorResincronizar = evento_resincronizar,
+    construir_alerta: ConstructorAlerta,
+    construir_resincronizar: ConstructorResincronizar,
 ) -> AsyncIterator[ServerSentEvent]:
     """Genera el flujo completo de una conexion: apertura, alertas y resincronizaciones.
 
@@ -150,9 +126,8 @@ async def eventos_de_alertas(
     devuelve eventos. Por eso se puede probar sin levantar un servidor, que es como se
     prueba el evento `resincronizar` sin tener que romper el oplog de verdad.
 
-    Los dos constructores deciden solo el CUERPO de cada evento: HTML para el canal de
-    HTMX (por omision) y JSON para el de la SPA (`app/api/canal_json.py`, T-61). Nombres,
-    `id`, reanudacion y resincronizacion son los mismos en los dos canales porque son este
+    Los dos constructores deciden solo el CUERPO de cada evento (JSON, en
+    `app/api/canal_json.py`). Nombres, `id`, reanudacion y resincronizacion son este
     bucle. Un constructor que devuelve `None` omite el evento (un documento que no se
     puede publicar no tumba la conexion).
     """
