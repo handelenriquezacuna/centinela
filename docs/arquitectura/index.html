@@ -225,7 +225,7 @@ footer{border-top:1px solid var(--line);padding-top:18px;color:var(--ink-3);font
 <header>
   <div class="badge-row">
     <span class="eyebrow">Universidad Fidélitas · SC&#8209;609</span>
-    <span class="badge now">Etapa actual · E1</span>
+    <span class="badge now">Entrega final · E0 a E4 terminadas</span>
     <span class="badge">Equipo de 4</span>
     <span class="badge">Defensa 7 dic 2026</span>
   </div>
@@ -240,11 +240,11 @@ footer{border-top:1px solid var(--line);padding-top:18px;color:var(--ink-3);font
   </div>
   <div class="rail-track" role="group" aria-label="Etapas de la arquitectura">
     <button class="stage-btn" data-s="0" data-done="1" aria-pressed="false"><span class="code">E0 ✓</span><span class="nm">Fundación</span></button>
-    <button class="stage-btn" data-s="1" aria-pressed="true"><span class="code">E1</span><span class="nm">Los datos existen</span></button>
-    <button class="stage-btn" data-s="2" aria-pressed="false"><span class="code">E2</span><span class="nm">El motor ve</span></button>
-    <button class="stage-btn" data-s="3" aria-pressed="false"><span class="code">E3</span><span class="nm">El agente ve</span></button>
-    <button class="stage-btn" data-s="4" aria-pressed="false"><span class="code">E4</span><span class="nm">Inteligencia</span></button>
-    <button class="stage-btn" data-s="5" aria-pressed="false"><span class="code">E5</span><span class="nm">Endurecimiento</span></button>
+    <button class="stage-btn" data-s="1" data-done="1" aria-pressed="false"><span class="code">E1 ✓</span><span class="nm">Los datos existen</span></button>
+    <button class="stage-btn" data-s="2" data-done="1" aria-pressed="false"><span class="code">E2 ✓</span><span class="nm">El motor ve</span></button>
+    <button class="stage-btn" data-s="3" data-done="1" aria-pressed="false"><span class="code">E3 ✓</span><span class="nm">El agente ve</span></button>
+    <button class="stage-btn" data-s="4" data-done="1" aria-pressed="false"><span class="code">E4 ✓</span><span class="nm">Inteligencia</span></button>
+    <button class="stage-btn" data-s="5" aria-pressed="true"><span class="code">E5</span><span class="nm">Endurecimiento</span></button>
   </div>
 
   <div class="stage-body">
@@ -315,7 +315,7 @@ footer{border-top:1px solid var(--line);padding-top:18px;color:var(--ink-3);font
         </g>
         <g class="node" data-s="4" id="n-d2">
           <rect class="box" x="214" y="374" width="216" height="28" rx="7"/>
-          <text class="sub" x="228" y="393">D2 · notificación por correo</text>
+          <text class="sub" x="228" y="393">D2 · correo y SMS al cliente</text>
         </g>
         <g class="node" data-s="4" id="n-d3">
           <rect class="box" x="214" y="408" width="216" height="28" rx="7"/>
@@ -332,7 +332,7 @@ footer{border-top:1px solid var(--line);padding-top:18px;color:var(--ink-3);font
         </g>
         <g class="node" data-s="3" id="n-ws">
           <rect class="box" x="488" y="286" width="156" height="40" rx="8"/>
-          <text class="lbl" x="502" y="311">WebSocket</text>
+          <text class="lbl" x="502" y="311">SSE · eventos JSON</text>
         </g>
         <g class="node" data-s="5" id="n-auth">
           <rect class="box" x="488" y="58" width="156" height="46" rx="8"/>
@@ -343,7 +343,7 @@ footer{border-top:1px solid var(--line);padding-top:18px;color:var(--ink-3);font
         <!-- Portal -->
         <g class="node" data-s="3" id="n-portal">
           <rect class="box" x="708" y="150" width="168" height="176" rx="8"/>
-          <text class="lbl" x="722" y="174">Portal · React</text>
+          <text class="lbl" x="722" y="174">Portal · React (nginx)</text>
           <text class="sub" x="722" y="196">panel en vivo</text>
           <text class="sub" x="722" y="214">detalle de alerta</text>
           <text class="sub" x="722" y="232">búsqueda forense</text>
@@ -354,7 +354,7 @@ footer{border-top:1px solid var(--line);padding-top:18px;color:var(--ink-3);font
         <!-- SMTP -->
         <g class="node" data-s="4" id="n-smtp">
           <rect class="box" x="688" y="386" width="188" height="36" rx="8"/>
-          <text class="sub" x="702" y="409">SMTP de pruebas · Mailtrap</text>
+          <text class="sub" x="702" y="409">SMTP de pruebas · Mailpit</text>
         </g>
       </svg>
     </div>
@@ -433,7 +433,7 @@ footer{border-top:1px solid var(--line);padding-top:18px;color:var(--ink-3);font
     <table>
       <thead><tr><th>Paquete</th><th>Foco</th><th>Historias</th></tr></thead>
       <tbody>
-        <tr><td class="pk">P1 · Datos</td><td>Esquema de las 11 colecciones, validadores, generador de población y fraude, índices verificados con <span class="mono">explain()</span></td><td class="hs">H-01 … H-06, H-26</td></tr>
+        <tr><td class="pk">P1 · Datos</td><td>Esquema de las 13 colecciones, validadores, generador de población y fraude, índices verificados con <span class="mono">explain()</span></td><td class="hs">H-01 … H-06, H-26</td></tr>
         <tr><td class="pk">P2 · Motor</td><td>Catálogo de reglas, evaluador de puntaje, los tres Change Streams, medición de efectividad</td><td class="hs">H-07 … H-11, H-21</td></tr>
         <tr><td class="pk">P3 · API</td><td>Endpoints, búsqueda forense, vistas guardadas, indicadores materializados, red de mulas</td><td class="hs">H-12 … H-16, H-22 … H-24</td></tr>
         <tr><td class="pk">P4 · Portal</td><td>Panel en vivo, detalle de alerta, tablero del turno, autenticación y roles</td><td class="hs">H-17 … H-20, H-25</td></tr>
@@ -454,24 +454,24 @@ const STAGES = [
   {code:"E0", name:"Fundación", when:"9 – 14 sep 2026 · terminada",
    desc:"El replica set de tres nodos corriendo, con Change Streams, transacciones multi-documento y $graphLookup verificados en vivo. Sin esto no hay producto: en un mongod suelto los Change Streams simplemente no existen.",
    hist:["infraestructura","docker compose","init idempotente"],
-   demo:"<strong>rs.status()</strong> devolviendo un primario y dos secundarios, y un Change Stream capturando un insert."},
-  {code:"E1", name:"Los datos existen", when:"15 sep – 5 oct 2026",
+   demo:"<strong>db.hello()</strong> devolviendo un primario y dos secundarios, y un Change Stream capturando un insert."},
+  {code:"E1", name:"Los datos existen", when:"15 sep – 5 oct 2026 · terminada",
    desc:"Clientes con hábitos propios, transacciones que respetan esos hábitos y fraude inyectado como minoría por debajo del 2 %. Los índices que el panel va a necesitar quedan puestos y verificados desde ahora.",
    hist:["H-01","H-02","H-03","H-04","H-05","H-06","H-12"],
    demo:"Cien mil transacciones consultadas con <strong>IXSCAN</strong> en vez de COLLSCAN. El recorte H-01+H-02 es la Práctica 1 (28 sep); H-26 (versionado) es la Práctica 4 (19 oct)."},
-  {code:"E2", name:"El motor ve", when:"6 – 26 oct 2026",
+  {code:"E2", name:"El motor ve", when:"6 – 26 oct 2026 · terminada",
    desc:"Aquí el proyecto deja de ser un CRUD. El Change Stream reacciona a cada inserción, evalúa contra reglas que viven en la base de datos y crea alertas que explican por qué nacieron. Todavía sin una sola pantalla.",
    hist:["H-07","H-08","H-09","H-10","H-21"],
    demo:"Correr el generador y ver alertas apareciendo en <strong>mongosh</strong>, con el reporte de efectividad diciendo cuánto fraude se atrapó y cuánto se escapó."},
-  {code:"E3", name:"El agente ve", when:"27 oct – 16 nov 2026",
-   desc:"El portal se conecta por WebSocket y las alertas aparecen solas, ordenadas por severidad. El agente abre una, ve las reglas que dispararon con su aporte al puntaje, y la resuelve dejando rastro.",
+  {code:"E3", name:"El agente ve", when:"27 oct – 16 nov 2026 · terminada",
+   desc:"El portal (una SPA React servida por nginx) recibe las alertas por SSE, leídas del change stream de alertas, y aparecen solas, ordenadas por severidad. El agente abre una, ve las reglas que dispararon con su aporte al puntaje, y la resuelve dejando rastro.",
    hist:["H-13","H-14","H-15","H-17","H-18","H-19"],
    demo:"Exactamente lo que pide el <strong>Avance 2</strong>: pantallas ejecutando, con toma de decisiones y repeticiones."},
-  {code:"E4", name:"Inteligencia", when:"17 – 30 nov 2026",
+  {code:"E4", name:"Inteligencia", when:"17 – 30 nov 2026 · terminada",
    desc:"La cadena de cuentas mula se recorre y se dibuja. Los indicadores del turno se materializan con $merge en vez de calcularse dentro de la petición. El correo de guardia sale solo.",
    hist:["H-11","H-16","H-20","H-22","H-23","H-24"],
    demo:"Seguir el dinero por cuatro cuentas en la pantalla. Es donde el sistema deja de reportar hechos sueltos y empieza a explicar un patrón."},
-  {code:"E5", name:"Endurecimiento", when:"1 – 7 dic 2026",
+  {code:"E5", name:"Endurecimiento", when:"1 – 7 dic 2026 · roles y respaldos listos; falta el archivado (H-27)",
    desc:"Roles diferenciados y archivado del histórico que nunca toca lo ligado a una alerta abierta. El versionado de esquema (H-26) se adelantó a la Etapa E1 porque la Práctica 4 del curso lo exige el 19 de octubre. Aquí el sistema pasa de demostrable a defendible.",
    hist:["H-25","H-27"],
    demo:"Un usuario agente que no puede editar reglas, y documentos de dos versiones conviviendo mientras corre la migración."}
@@ -520,7 +520,7 @@ btns.forEach(b=>{
   });
 });
 
-render(1);
+render(5);
 </script>
 
 </body>

@@ -4,20 +4,22 @@
 > ocurren, y actúa sobre las que el motor marca como probable estafa de vishing
 > antes de que el dinero salga del sistema.
 
-**Estado de la rama `dev`.** El detalle vivo de cada historia está en los
-[issues](https://github.com/handelenriquezacuna/centinela/issues): una por historia
-pendiente, que se cierra sola al fusionar su PR.
+**Estado para la entrega final (7 dic 2026).**
 
-- **Hecho:** plataforma (H-00A, H-00B) con CI estricto, semilla y modo
-  `CENTINELA_EXIGIR_MONGO`; esquema y validadores de las 13 colecciones (H-01, H-02);
-  generador sintético con tope SINPE por entidad (H-03 a H-05); catálogo de reglas
-  (H-07); evaluador (H-08); disparador D1 (H-09); medición de efectividad (H-10);
-  API base y consulta de alertas (H-12, H-13 parcial); resolver una alerta (H-14);
-  API de reglas y de política con versionado y simulación (H-16); portal con panel en
-  vivo por SSE, pantalla de reglas y detalle de alerta (H-17, H-18); red de cuentas
-  mula con `$graphLookup` (H-23, falta el grafo en el portal); alerta v2 con
-  explicación embebida y migraciones reejecutables (H-26).
-- **Pendiente:** H-06 parcial, H-11, H-15, H-19 a H-22, H-24, H-25, H-27.
+- **Datos:** 13 colecciones con validador `$jsonSchema` (11 de dominio y 2 de operación),
+  3 vistas, índices verificados con `explain`, migraciones de esquema reejecutables y
+  generador sintético. Replica set `rsfraude` de 3 nodos con autenticación por keyFile,
+  usuarios de base de datos por rol y escrituras con `w: majority`.
+- **Detección:** seis reglas que viven en la base, con política de severidad versionada.
+  Tres disparadores sobre change streams: D1 detecta, D2 avisa por correo al equipo y por
+  SMS al cliente ("¿Fuiste tú?") y D3 materializa indicadores con `$merge`. Red de
+  cuentas mula con `$graphLookup`.
+- **Portal:** SPA React con tiempo real por SSE y tres roles (agente, supervisor y
+  administrador). Incluye panel, detalle con barra de decisión, búsqueda forense, red de
+  mulas, tablero, reglas, notificaciones, respaldos, usuarios y bitácora de auditoría.
+- **Procedimientos en mongosh:** `scripts/procedimientos/` 01 a 06, incluido el
+  comparativo de map-reduce y la bitácora con `$unionWith`.
+- **Pendiente:** H-27 (archivado del histórico).
 
 Los contratos de datos y las reglas de arquitectura están en
 [06 · Plataforma](docs/06-plataforma.md). **Leerlo antes de escribir un documento.**
@@ -77,6 +79,10 @@ para actuar se mide en minutos.
 | [05 · Infraestructura](docs/05-infraestructura.md) | Replica set, arranque, por qué no un mongod suelto |
 | [06 · Plataforma](docs/06-plataforma.md) | **Los contratos que comparten los cuatro**: dinero, fechas, identificadores, versión de esquema, estados de la alerta, configuración, comandos |
 | [07 · Plan de equipo](docs/07-plan-de-equipo.md) | **Cómo trabajamos**: reglas, flujo de ramas, quién toma qué, las tres entregas y el reparto del Avance 1 |
+| [08 · Calibración](docs/08-calibracion.md) | Cómo se calibraron los pesos y cortes de las reglas |
+| [09 · Explain de índices](docs/09-explain-indices.md) | El plan de ejecución de cada consulta del panel |
+| [10 · Demo en mongosh](docs/10-demo-mongosh.md) | Comandos y salidas reales para la demostración |
+| [11 · UX por rol](docs/11-ux-por-rol.md) | Diseño de la interfaz para agente, supervisor y administrador |
 
 ## Arquitectura visual
 
@@ -84,9 +90,8 @@ La evolución del sistema por etapas, como página navegable:
 [`docs/arquitectura/index.html`](docs/arquitectura/index.html). Un solo lienzo
 donde los componentes se encienden conforme avanzan las etapas E0 → E5.
 
-Cuando el repo esté en GitHub, se publica con **Pages** apuntado a la carpeta
-`/docs` de `main`. Queda en `https://<usuario>.github.io/<repo>/arquitectura/`.
-Ya está el `.nojekyll` para que Pages sirva los archivos tal cual.
+Se abre directo en el navegador. Para publicarla, GitHub Pages apuntado a la carpeta
+`/docs` de `main` (ya está el `.nojekyll`).
 
 Para regenerar la página después de editar el contenido:
 
