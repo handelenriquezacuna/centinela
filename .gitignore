@@ -4,16 +4,28 @@ __pycache__/
 .venv/
 venv/
 *.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Configuracion de cada maquina. El archivo base (config/centinela.yml) SI se
+# versiona; este solo lleva lo que una persona necesita cambiar en su equipo, y
+# le gana al base. Ver docs/06-plataforma.md.
+config/centinela.local.yml
 
 # Node / frontend
 node_modules/
 dist/
 build/
 .vite/
+# Build de la SPA (T-61): lo genera `python tareas.py front` y lo sirve FastAPI.
+app/estaticos/spa/
 
-# Entorno
+# Entorno y secretos (H-25). .env lo crea `python tareas.py arriba` con contrasenas
+# aleatorias; el keyfile del replica set, igual, en infra/secretos/ (permisos 400).
 .env
 .env.local
+infra/secretos/*
+!infra/secretos/.gitkeep
 
 # MongoDB local
 data/
@@ -26,3 +38,16 @@ data/
 # La version del repo es docs/arquitectura/index.html, generada con
 # scripts/build-pagina.py a partir de docs/arquitectura/_contenido.html
 docs/Arquitectura de Centinela.html
+
+# Tooling local de agentes (plugin de Claude). No va al repo.
+# Por eso los contratos de datos viven tambien en docs/06-plataforma.md, que si se
+# versiona: es el unico lugar donde el equipo los puede leer.
+.claude/
+CLAUDE.md
+
+# Trazas de Playwright de las pruebas e2e (solo se guardan cuando una falla)
+pruebas/e2e/trazas/
+# Respaldos de la base en modalidad A (D-74): archivos .gz y manifiestos; nunca al repo.
+/respaldos/
+# Salida por omision de mongodump: trae system.users.bson con los hashes de usuarios.
+/dump/

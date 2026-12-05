@@ -53,24 +53,24 @@ flowchart LR
         R[Routers HTTP]
         S[Servicios]
         P[Repositorios<br/>único lugar con consultas]
-        W[WebSocket]
+        W[Canal SSE]
     end
 
-    subgraph motor [Motor · proceso aparte]
+    subgraph motor [Detección · módulo del mismo proceso]
         D1[D1 detección]
         D2[D2 notificación]
         D3[D3 indicadores]
     end
 
     subgraph mongo [MongoDB · replica set rsfraude]
-        C[(11 colecciones)]
+        C[(12 colecciones<br/>13 al cerrar H-09)]
         V[Vistas guardadas]
         M[Pipelines $merge<br/>perfiles e indicadores]
         OL[(oplog)]
     end
 
-    subgraph portal [Portal · React]
-        UI[Pantallas del agente]
+    subgraph portal [Portal · SPA React + TypeScript]
+        UI[Pantallas del agente<br/>build estatico de Vite]
     end
 
     G -- "escritura directa<br/>sin pasar por la API" --> C
@@ -79,11 +79,17 @@ flowchart LR
     D1 --> C
     D2 --> SMTP[(SMTP pruebas)]
     D3 --> M --> C
-    UI --> R --> S --> P --> C
+    R -- "index.html y /estaticos/spa<br/>mismo proceso" --> UI
+    UI -- "fetch JSON /api/v1<br/>cookie HttpOnly" --> R --> S --> P --> C
     P --> V
-    D1 -. "evento" .-> W
-    W == "tiempo real" ==> UI
+    OL == "Change Stream de alertas" ==> W
+    W == "SSE · eventos JSON" ==> UI
 ```
+
+El portal es una SPA React + TypeScript construida con Vite y servida por el **mismo**
+FastAPI: `uvicorn app.main:app` sigue siendo el único proceso y el único comando. No hay
+servidor Node en producción (Node solo construye), ni Next.js, ni WebSocket, ni bus en
+memoria. Detalle en la sección 6b.
 
 ## 4. El flujo que define el producto
 
@@ -92,16 +98,17 @@ sequenceDiagram
     participant G as Generador
     participant DB as MongoDB
     participant D1 as Motor D1
-    participant WS as WebSocket
+    participant WS as Canal SSE
     participant AG as Agente
 
-    G->>DB: insert transacción ₡750.000 → destino nuevo
+    G->>DB: insert transacción ₡280.000 → destino nuevo
     DB-->>D1: Change Stream: evento insert
     D1->>DB: lee perfil del cliente
     D1->>DB: lee reglas activas
     Note over D1: evalúa · R-01 (35) + R-03 (25) + R-05 (15)<br/>puntaje 75 → CRÍTICA
     D1->>DB: insert alerta con reglas disparadas
-    D1->>WS: emite alerta
+    DB-->>WS: Change Stream de alertas
+    Note over WS: el canal lee lo persistido,<br/>no un bus en memoria
     WS-->>AG: aparece en el panel (< 2 s)
     AG->>DB: resuelve → confirmada
     Note over DB: la acción se agrega al<br/>historial embebido de la alerta
@@ -112,15 +119,167 @@ sequenceDiagram
 ```mermaid
 erDiagram
     CLIENTES ||--o{ CUENTAS : "posee"
-    CUENTAS ||--o{ TRANSACCIONES : "origina"
-    TRANSACCIONES ||--o| ALERTAS : "puede generar"
-    ALERTAS }o--|| AGENTES : "asignada a"
-    ALERTAS }o--o| CASOS : "escala a"
-    REGLAS_DETECCION ||--o{ ALERTAS : "justifica"
-    CLIENTES ||--|| PERFILES_COMPORTAMIENTO : "materializa"
-    LISTAS_RIESGO ||--o{ ALERTAS : "alimenta"
-    ALERTAS ||--o{ NOTIFICACIONES : "dispara"
+    CLIENTES ||--o| PERFILES_COMPORTAMIENTO : "materializa (_id = cliente_id)"
+    CUENTAS ||--o{ TRANSACCIONES : "origina (cuenta_origen)"
+    TRANSACCIONES ||--o| ALERTAS : "puede generar (transaccion_id)"
+    AGENTES |o--o{ ALERTAS : "asignada a (agente_id, opcional)"
+    CASOS |o--o{ ALERTAS : "agrupa (casos.alertas)"
+    REGLAS_DETECCION }o--o{ ALERTAS : "justifica (copia embebida)"
+    POLITICA_DETECCION |o--o{ ALERTAS : "rige (politica.politica_id)"
+    ALERTAS ||--o{ NOTIFICACIONES : "dispara (alerta_id)"
+    LISTAS_RIESGO |o--o{ TRANSACCIONES : "marca cuenta destino (numero SINPE)"
+    TRANSACCIONES |o..o{ DETECCION_ESTADO : "descarte (transaccion_id) o rasgo_grafo (cuenta)"
+    INDICADORES_DIARIOS ||..o{ ALERTAS : "resume por dia"
+
+    CLIENTES {
+        string _id PK "CLI-001"
+        string nombre
+        string cedula "unica"
+        date fecha_registro
+        int esquema_version
+    }
+    CUENTAS {
+        string _id PK "CTA-001"
+        string cuenta_sinpe "unica"
+        string cliente_id FK "CLI-001"
+        string entidad "opcional"
+        int esquema_version
+    }
+    PERFILES_COMPORTAMIENTO {
+        string _id PK "igual a cliente_id"
+        long promedio_crc
+        long maximo_crc
+        int num_transferencias
+        object horario_habitual "embebido: inicio y fin HH:MM"
+        array destinos_frecuentes "embebido: numeros SINPE"
+        int esquema_version
+    }
+    REGLAS_DETECCION {
+        string _id PK "REG-001"
+        string codigo "R-01, unica"
+        string descripcion
+        string tipo
+        long umbral "int, long o double"
+        object parametros "opcional"
+        int peso
+        bool activa
+        int version
+        array versiones_anteriores "embebido con historia"
+        int esquema_version
+    }
+    LISTAS_RIESGO {
+        string _id PK "RSK-001"
+        string cuenta "numero SINPE, unica"
+        string motivo
+        date fecha_reporte
+        bool vigente
+        int esquema_version
+    }
+    TRANSACCIONES {
+        string _id PK "TXN-001"
+        string cuenta_origen FK "CTA-001"
+        string cuenta_destino "numero SINPE"
+        string sinpe_origen "numero SINPE"
+        long monto_crc "colones enteros, 64 bits"
+        string moneda "CRC"
+        string canal "sinpe_movil"
+        date fecha "UTC"
+        object simulacion "solo generador, etiqueta oculta"
+        int esquema_version
+    }
+    AGENTES {
+        string _id PK "AGT-001"
+        string nombre
+        string rol "agente, supervisor o administrador"
+        bool activo
+        object credencial "embebida, opcional"
+        int esquema_version
+    }
+    ALERTAS {
+        string _id PK "ALR-001"
+        string transaccion_id FK "unica: idempotencia"
+        string cuenta_origen "numero SINPE, copia"
+        string cuenta_destino "numero SINPE, copia"
+        long monto_crc "copia"
+        string moneda "copia"
+        string cliente_nombre "copia"
+        array reglas_disparadas "embebido con version"
+        object politica "embebido, solo v2"
+        int puntaje
+        string severidad "MEDIA, ALTA o CRITICA"
+        string estado "maquina de estados"
+        string agente_id FK "opcional"
+        date fecha_creacion
+        array historial "embebido"
+        int esquema_version
+    }
+    CASOS {
+        string _id PK "CAS-001"
+        array alertas FK "ALR-001, referencias"
+        string estado "investigacion o cerrado"
+        date fecha_apertura "opcional"
+        string cuenta_destino "numero SINPE, opcional"
+        string agente_id FK "opcional"
+        int esquema_version
+    }
+    NOTIFICACIONES {
+        string _id PK "NOT-001"
+        string alerta_id FK "ALR-001"
+        string canal "correo o sms"
+        string estado_envio "pendiente, enviado o fallido"
+        date fecha
+        string detalle_error "opcional"
+        int esquema_version
+    }
+    INDICADORES_DIARIOS {
+        string _id PK "fecha YYYY-MM-DD"
+        string fecha "texto YYYY-MM-DD"
+        int total_alertas
+        object por_severidad "embebido"
+        object por_estado "embebido"
+        object por_agente "embebido"
+        object por_hora "embebido"
+        long decision_segundos_total
+        long monto_protegido_crc
+        long pendientes
+        date pendiente_mas_antigua
+        date calculado_en
+        int esquema_version
+    }
+    POLITICA_DETECCION {
+        string _id PK "POL-001"
+        string descripcion
+        bool vigente "unica con true"
+        int version
+        int umbral_alerta
+        int puntaje_maximo
+        array cortes_severidad "embebido"
+        object notificacion "embebido"
+        date vigente_desde
+        array versiones_anteriores "embebido, opcional"
+        int esquema_version
+    }
+    DETECCION_ESTADO {
+        string _id PK "disparador, disparador:TXN o disparador:cuenta"
+        string clase "reanudacion, descarte, rasgo_grafo o rasgo_grafo_corrida"
+        string disparador
+        object token_reanudacion "solo reanudacion"
+        string transaccion_id FK "solo descarte"
+        string cuenta "solo rasgo_grafo"
+        int fan_in "solo rasgo_grafo"
+        long monto_recibido_crc "solo rasgo_grafo"
+        date actualizado_en "reanudacion, descarte y corrida"
+        int esquema_version
+    }
 ```
+
+`deteccion_estado` no es una coleccion de dominio: guarda cuatro clases de documento,
+distinguidas por `clase`. `reanudacion` tiene `_id` = nombre del disparador
+(`d1_deteccion`) y guarda el token del change stream. `descarte` tiene `_id` =
+`disparador:TXN-NNN` y es un evento que agoto los reintentos. `rasgo_grafo` tiene
+`_id` = `d3_rasgos_grafo:<cuenta SINPE>` y guarda los rasgos de grafo de una cuenta
+destino. `rasgo_grafo_corrida` tiene `_id` = `d3_rasgos_grafo` y dice de que rango son
+esos rasgos.
 
 | Decisión | Elección | Por qué |
 |---|---|---|
@@ -130,11 +289,32 @@ erDiagram
 | Perfil de comportamiento | **Colección materializada** | Se calcula caro y se lee en cada transacción |
 | Indicadores | **Colección materializada** | El tablero abre al instante; nada se agrega dentro de la petición |
 
+### Las 13 colecciones
+
+Once de dominio (Práctica 1) y dos de operación. Índices tomados de
+`scripts/semilla/02-indices.js`; `_id` es el índice por defecto cuando no hay otro.
+
+| Colección | Para qué sirve | Embebe o referencia | Índice principal |
+|---|---|---|---|
+| `clientes` | Titulares de cuentas; búsqueda por cédula en atención al cliente | Referenciada por `cuentas.cliente_id` | `idx_clientes_cedula` (único) |
+| `cuentas` | Cuentas SINPE Móvil de cada cliente | Referencia a `clientes`; `cuenta_sinpe` es el número SINPE | `idx_cuentas_sinpe` (único); también `idx_cuentas_cliente` |
+| `perfiles_comportamiento` | Hábitos de cada cliente, leídos en cada transacción | Embebe `horario_habitual` y `destinos_frecuentes`; `_id` = `cliente_id` | `_id` (sin índice adicional) |
+| `reglas_deteccion` | Catálogo de reglas R-xx con umbral, peso y versión | Embebe `versiones_anteriores` (historia de la regla) | `idx_reglas_codigo` (único) |
+| `listas_riesgo` | Cuentas marcadas como mula (regla R-07) | Referencia por número SINPE a `transacciones.cuenta_destino` | `idx_listas_riesgo_cuenta` (único) |
+| `transacciones` | Transferencias SINPE Móvil: el hecho original | Referencia a `cuentas` (`cuenta_origen`); embebe `simulacion` (solo generador) | `idx_transacciones_cuenta_origen_fecha` |
+| `agentes` | Quién atiende las alertas y con qué rol | Embebe `credencial` (hash y sal) | `idx_agentes_rol` |
+| `alertas` | Una alerta por transacción: puntaje, severidad, estado e historial | Embebe `historial`, `reglas_disparadas` (copia con versión) y `politica`; referencia `transaccion_id` y `agente_id` | `idx_alertas_estado_severidad_fecha` (panel); `idx_alertas_transaccion_id` (único, idempotencia) |
+| `casos` | Agrupa alertas escaladas, por cuenta destino | Referencia alertas por `_id` (arreglo `alertas`) y al agente | `idx_casos_estado` |
+| `notificaciones` | Correo o SMS enviado por una alerta | Referencia a `alertas` por `alerta_id` | `idx_notificaciones_alerta` |
+| `indicadores_diarios` | Resumen del día para el tablero | Embebe los contadores (`por_severidad`, `por_estado`, `por_agente`, `por_hora`) | `_id` = fecha (sin índice adicional) |
+| `politica_deteccion` (operación) | Cortes de severidad y umbral de alerta, con historia | Embebe `cortes_severidad`, `notificacion` y `versiones_anteriores` | `idx_politica_vigente` (único parcial sobre `vigente: true`) |
+| `deteccion_estado` (operación) | Token de reanudación del motor, descartes y rasgos de grafo | Referencia `transaccion_id` (descarte) y cuenta SINPE (rasgo) | `_id` natural (sin índice adicional) |
+
 ## 6. Evolución: cómo llegamos ahí
 
 Seis etapas. **Cada una deja algo que funciona**, no un pedazo inerte.
 
-### E0 · Fundación — ✅ terminada
+### E0 · Fundación — terminada
 
 ```mermaid
 flowchart LR
@@ -189,9 +369,10 @@ con el reporte de efectividad diciendo cuánto fraude se atrapó.
 
 ```mermaid
 flowchart LR
-    M[(MongoDB)] -.-> D1[Motor D1]
-    D1 --> API[API FastAPI]
-    API == WebSocket ==> UI[Portal React]
+    M[(MongoDB)] -.-> D1[Detección D1]
+    D1 --> M
+    M -. "Change Stream<br/>de alertas" .-> API[API FastAPI]
+    API == SSE ==> UI[Portal: SPA React]
     API --> M
     style API fill:#1a4d2e,color:#fff
     style UI fill:#1a4d2e,color:#fff
@@ -237,6 +418,52 @@ Historias **H-25, H-27** (H-26 ya se hizo en E1, ver arriba). Roles y permisos,
 purga del histórico. Aquí el sistema se vuelve defendible, no solo demostrable.
 
 ---
+
+## 6b. El portal: SPA React servida por el monolito (T-61)
+
+Decisiones D-60 a D-63, D-69 y D-71. Las siete pantallas se migraron en las fases 1, 2A,
+2B y 2C, y desde T-67 todos los recorridos de la defensa tienen su e2e contra ella. T-68
+retiró el portal anterior (Jinja + HTMX): la SPA es **la única interfaz**, sin opción de
+configuración que la cambie.
+
+```mermaid
+flowchart LR
+    subgraph navegador [Navegador]
+        RR[React Router<br/>una ruta por pantalla]
+        TQ[TanStack Query<br/>datos y cache]
+        ES[EventSource<br/>canal JSON]
+        FMT[formatos.ts<br/>colones y hora CR]
+    end
+
+    subgraph proceso [uvicorn app.main:app · un proceso]
+        SPA[rutas de pagina<br/>devuelven index.html]
+        EST["/estaticos/spa<br/>build de Vite"]
+        API["/api/v1 JSON<br/>forma única del error"]
+        GU[guardia de permisos<br/>tabla única]
+        SSE["/api/v1/alertas/eventos"]
+        PURO[funciones puras<br/>detalle, casos, sankey, gráficos]
+        REP[app/repos]
+    end
+
+    RR --> SPA
+    RR --> EST
+    TQ --> API
+    ES --> SSE
+    GU -. "antes de toda ruta" .- SPA & API & SSE
+    API --> PURO --> REP --> M[(MongoDB)]
+    SSE -- "change stream de alertas" --> M
+```
+
+| Pieza | Decisión |
+|---|---|
+| Servir | Las rutas de página (`/`, `/panel`, `/detalle/...`, `/red-mulas/...`, `/busqueda`, `/tablero`, `/reglas`, `/login`) devuelven el `index.html` del build; JS y CSS salen del montaje `/estaticos` de siempre. `/api/v1`, `/estado` y `/salud` no cambian |
+| Calcular | El servidor calcula todo lo que se dibuja: la explicación del puntaje, los casos por cuenta destino, la disposición del Sankey y del grafo (nodos, bandas con ancho entero, columnas). La SPA solo dibuja SVG; no hay librería de grafos en el navegador |
+| Datos | TanStack Query sobre la API JSON. Cada lectura usa una función pura del servidor (`app/api/detalle.py`, `graficos.py`, `sankey.py`) |
+| Tiempo real | `EventSource` sobre `GET /api/v1/alertas/eventos`: único canal de alertas (change stream, `id` = token de reanudación, reanudación por `Last-Event-ID`, `resincronizar`) con cuerpo JSON |
+| Sesión | `POST /api/v1/sesion` deja la cookie HttpOnly y SameSite=Strict; la SPA nunca guarda el token. 401 y 403 en la forma única del error; sin sesión se vuelve al login con el destino, con la misma regla anti redirección abierta |
+| Permisos | La tabla única de `app/seguridad/permisos.py`. La SPA recibe en `GET /api/v1/sesion` qué páginas puede abrir el rol y no copia la tabla |
+| Retiro de HTMX | T-68 borró las páginas Jinja, sus estáticos, el canal HTML `/api/v1/alertas/flujo`, `portal.interfaz` y la dependencia `jinja2` |
+| Imagen | `infra/Dockerfile` en dos etapas: Node 26.8.1 (la de `frontend/.nvmrc`) hace `npm ci` y el build; la imagen que corre solo copia `app/estaticos/spa/` y no lleva Node. Corre con un usuario sin privilegios y con `HEALTHCHECK` sobre `/salud` |
 
 ## 7. Calendario de etapas
 
@@ -288,6 +515,10 @@ paquetes por semana en `sc609-reparto-semanal` del cerebro.**
 |---|---|
 | **Change Stream** | Suscripción al flujo de cambios de MongoDB. Es cómo el motor se entera de una transacción nueva sin preguntar cada segundo |
 | **oplog** | Bitácora de operaciones del replica set. Es lo que hace posibles los Change Streams |
+| **SSE** | *Server-Sent Events.* Flujo HTTP de una sola dirección, del servidor al navegador. Es cómo la alerta nueva llega al panel. Se eligió sobre WebSocket porque el panel solo necesita recibir, y el navegador reconecta solo |
+| **HTMX** | Biblioteca que deja al servidor devolver HTML e insertarlo en la página, en vez de devolver JSON y armar la pantalla en el navegador. Fue el portal hasta T-67; T-68 lo retiró y hoy no está en el código |
+| **SPA** | *Single Page Application.* La página se carga una vez y React cambia de pantalla sin pedir HTML nuevo; los datos llegan como JSON. La de Centinela se construye con Vite y la sirve el mismo FastAPI |
+| **Token de reanudación** | Marca de posición en un Change Stream. El canal SSE la manda como identificador del evento; el navegador la devuelve al reconectar y el servidor retoma desde ahí. Si el oplog ya rodó, el token deja de servir y el panel vuelve a pedir su cola completa |
 | **Replica set** | Grupo de nodos con los mismos datos. Obligatorio para Change Streams y transacciones |
 | **Pipeline de agregación** | Secuencia de etapas que transforma documentos. El equivalente de un `GROUP BY` con esteroides |
 | **`$merge`** | Etapa final que escribe el resultado del pipeline en una colección. Así materializamos perfiles e indicadores |

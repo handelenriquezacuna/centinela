@@ -17,6 +17,55 @@ corresponda, y quien la tomó puede demostrarla en 2 minutos.
 
 ---
 
+# Épica E0 · Plataforma
+
+> Sin un andamio ejecutable, las 27 historias que siguen son tomables en teoría y
+> no en práctica: cada quien tendría que inventarse la conexión, los nombres de los
+> campos y el arranque, y los inventaría distinto.
+
+### H-00A · Mínimo desbloqueante de la plataforma
+**Como** equipo, **queremos** un ambiente que se levante con un comando y unos
+contratos escritos, **para** que las cuatro personas puedan empezar su historia sin
+esperar a nadie ni inventar convenciones propias.
+
+- **Criterios:**
+  - Una modalidad de arranque probada de punta a punta en máquina limpia.
+  - `config/centinela.yml` cargando con precedencia entorno > local > base,
+    verificada por una prueba (no a ojo).
+  - Los contratos de base de datos escritos en un documento **versionado**
+    (`docs/06-plataforma.md`): dinero, fechas, identificadores, versión de esquema,
+    nombres y máquina de estados de la alerta.
+  - Los 11 modelos Pydantic de las colecciones de dominio, y el contrato HTTP
+    publicado como OpenAPI con las respuestas y la forma del error definidas,
+    aunque el handler devuelva datos de demo.
+  - `tareas.py datos-demo` carga un conjunto pequeño y reproducible.
+  - `GET /api/v1/alertas` devuelve esos datos con filtros y paginación acotada por
+    `app.pagina_maxima`.
+  - El árbol queda limpio: el borrado de `docs/06-avance1-checklist.md` y
+    `docs/07-practica1-codigo.md` preparado, y el README sin enlaces roto.
+- **Talla:** L · **Etapa:** E0 · **Depende de:** —
+- **Corte duro: 1 de octubre.** Es la historia que desbloquea a las otras tres
+  personas; todo lo que no sea imprescindible para desbloquearlas va a H-00B.
+- Los criterios son **solo cosas que el arquitecto controla**. Nada que dependa del
+  motor (H-09) ni del portal (H-17) entra aquí.
+
+### H-00B · Plataforma consolidada
+**Como** equipo, **queremos** la plataforma con sus compuertas y su canal de tiempo
+real, **para** que integrar deje de ser un acto de fe.
+
+- **Criterios:**
+  - CI con las compuertas de los cuatro tipos de prueba que corren por PR.
+  - La segunda modalidad de arranque probada, con la misma URI del YAML.
+  - `/estado` reporta D1/D2/D3, último evento procesado, retraso y último error;
+    matar una tarea a mano lo deja en `degradado`.
+  - Canal SSE leyendo el change stream de `alertas`, con token de reanudación como
+    identificador del evento y evento `resincronizar` cuando el token no sirve.
+  - `docs/06-plataforma.md` completo y `docs/07-plan-de-equipo.md` escrito.
+- **Talla:** M · **Etapa:** E0 · **Depende de:** H-00A
+- **Fecha: 5 de octubre.**
+
+---
+
 # Épica E1 · Fundación de datos
 
 > Sin datos que se comporten como los reales, todo lo demás es teatro.
@@ -94,7 +143,8 @@ medir si el motor lo atrapa.
 **Como** motor, **quiero** reaccionar a cada inserción, **para** crear la alerta
 en el momento.
 
-- **Criterios:** escucha `transacciones` por Change Stream; crea la alerta cuando supera umbral; **sobrevive a la caída del primario retomando desde donde quedó** (`resumeToken` persistido); no duplica alertas si se reinicia.
+- **Criterios:** escucha `transacciones` por Change Stream; crea la alerta cuando supera umbral; **sobrevive a la caída del primario retomando desde donde quedó** (`resumeToken` persistido, guardado *después* de escribir la alerta); no duplica alertas si se reinicia.
+- **La no duplicación la impone la base, no el código.** Los Change Streams entregan *al menos una vez*: el token permite reproducir eventos por diseño, así que no sirve como garantía de unicidad. Lo que la garantiza es el **índice único en `alertas.transaccion_id`** — si D1 reprocesa un evento, el insert choca con clave duplicada y se ignora. Es también una regla de negocio: una transacción produce una sola alerta, y si disparan tres reglas quedan las tres dentro de `reglas_disparadas`.
 - **Talla:** L · **Etapa:** E2 · **Depende de:** H-08
 
 ### H-10 · Medición de efectividad del motor
@@ -158,7 +208,8 @@ ajustar el motor durante el turno.
 **Como** agente, **quiero** que las alertas aparezcan solas, **para** no estar
 recargando.
 
-- **Criterios:** se conecta por WebSocket; una alerta nueva aparece en menos de 2 segundos sin intervención; si se cae la conexión se reconecta y recupera lo perdido; ordenadas por severidad.
+- **Criterios:** se conecta por **SSE** al canal que observa el Change Stream de `alertas`; una alerta nueva aparece en menos de 2 segundos sin intervención; si se cae la conexión se reconecta con `Last-Event-ID` y **reconstruye el estado de su cola**; ordenadas por severidad.
+- **Qué se promete y qué no:** se promete que la cola quede como está ahora, **no** que se reproduzca cada evento histórico. Para un panel de trabajo eso es lo correcto: el agente quiere su cola al día, no una repetición de cada transición. Reproducir todo evento exigiría un registro durable aparte, que ninguna historia ni ningún rubro pide. Si el token de reanudación ya no sirve porque el oplog rodó, el canal emite `resincronizar` y el panel vuelve a pedir la cola a `/api/v1/alertas`.
 - **Talla:** L · **Etapa:** E3 · **Depende de:** H-09, H-13
 
 ### H-18 · Detalle de alerta con explicación
@@ -229,7 +280,7 @@ lo viejo, **para** demostrar una migración real.
 
 - **Criterios:** los documentos llevan versión de esquema; existe un script que migra de v1 a v2 y es reejecutable; el sistema lee ambas versiones durante la transición.
 - **Talla:** M · **Etapa:** E1 (adelantada) · **Depende de:** H-02
-- **⚠️ Reubicada el 2026-09-20**: por Épica pertenece a "Seguridad y operación" (E5,
+- **Reubicada el 2026-09-20**: por Épica pertenece a "Seguridad y operación" (E5,
   diciembre), pero **la Práctica 4 del curso ("sellos de versiones") vence el 19 de
   octubre** y es exactamente este tema. Se adelanta a Etapa E1 para que exista a
   tiempo; en diciembre solo se revisa que la migración siga funcionando sobre el
