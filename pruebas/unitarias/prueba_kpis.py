@@ -6,7 +6,7 @@ import json
 from datetime import UTC, date, datetime
 from typing import Any
 
-from app.api.rutas.paginas_tablero import tiempo_corto
+from app.api.graficos import tiempo_corto
 from app.modelos.alertas import RolAgente
 from app.repos.indicadores import construir_pipeline, documento_en_ceros
 from app.repos.tablero import resumir
@@ -149,9 +149,7 @@ def prueba_el_tiempo_se_presenta_corto() -> None:
 def prueba_solo_supervisor_y_administrador_gestionan_las_listas() -> None:
     rutas = (
         ("POST", "/api/v1/red-mulas/8712-4455/propuestas/6033-9002"),
-        ("POST", "/red-mulas/8712-4455/propuestas/6033-9002"),
         ("DELETE", "/api/v1/listas-riesgo/RSK-001"),
-        ("POST", "/red-mulas/8712-4455/listas-riesgo/RSK-001/baja"),
     )
     for metodo, ruta in rutas:
         assert not permite(RolAgente.AGENTE, metodo, ruta), ruta

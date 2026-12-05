@@ -773,8 +773,8 @@ def npm(*argumentos: str) -> list[str]:
 def tarea_front(args: argparse.Namespace) -> None:
     """Instala las dependencias exactas del lock (npm ci) y construye la SPA (T-61).
 
-    El build queda en app/estaticos/spa/ (ignorada por git) y lo sirve FastAPI cuando
-    `portal.interfaz` es `spa`. Es lo mismo que corre el CI antes de las e2e.
+    El build queda en app/estaticos/spa/ (ignorada por git) y lo sirve FastAPI.
+    Es lo mismo que corre el CI antes de las e2e.
     """
     correr(npm("ci"), dry_run=args.dry_run)
     correr(npm("run", "build"), dry_run=args.dry_run)
@@ -796,25 +796,14 @@ def _spa_desactualizada() -> bool:
     return False
 
 
-def _interfaz_portal() -> str:
-    """`portal.interfaz` de la configuracion; sin el entorno de uv, la del entorno o `spa`."""
-    try:
-        from app.nucleo.config import Ajustes  # import tardio: no es stdlib
-    except ImportError:
-        return os.environ.get("CENTINELA_PORTAL__INTERFAZ", "spa")
-    return Ajustes().portal.interfaz
-
-
 def asegurar_spa(args: argparse.Namespace) -> None:
-    """Con `portal.interfaz: spa` (la de por omision, T-67), deja la SPA construida.
+    """Deja la SPA construida (es la unica interfaz del portal, T-68).
 
     Si falta el build lo construye (npm ci + build, lo mismo que `front`); si no hay npm,
     avisa como seguir sin cortar el arranque. Si el build es mas viejo que las fuentes,
-    solo avisa: reconstruir es `python tareas.py front`. Con `htmx` no hace nada. Es todo
+    solo avisa: reconstruir es `python tareas.py front`. Es todo
     en el host y antes de arrancar: en ejecucion la app no usa Node ni la red.
     """
-    if _interfaz_portal() != "spa":
-        return
     if INDICE_SPA.is_file():
         if _spa_desactualizada():
             print(
@@ -825,8 +814,7 @@ def asegurar_spa(args: argparse.Namespace) -> None:
     if shutil.which("npm") is None:
         print(
             "AVISO: falta el build de la SPA (app/estaticos/spa/) y npm no esta en el PATH.\n"
-            "  Instalar Node (la version de frontend/.nvmrc) y correr: python tareas.py front\n"
-            "  O usar el respaldo HTMX: CENTINELA_PORTAL__INTERFAZ=htmx python tareas.py dev"
+            "  Instalar Node (la version de frontend/.nvmrc) y correr: python tareas.py front"
         )
         return
     print("\nFalta el build de la SPA: se construye una vez (npm ci + build)...")

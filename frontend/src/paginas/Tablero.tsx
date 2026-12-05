@@ -38,7 +38,7 @@ export function Tablero() {
 
   return (
     <>
-      {/* Los estilos de los graficos son los mismos de la interfaz HTMX. */}
+      {/* Los estilos de los graficos viven en /estaticos/tablero.css. */}
       <link rel="stylesheet" href="/estaticos/tablero.css" precedence="default" />
       <MarcoPagina id="tablero" ancho="ancho">
         <EncabezadoPagina

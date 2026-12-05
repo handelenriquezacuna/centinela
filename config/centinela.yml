@@ -174,13 +174,6 @@ sesion:
   intentos_por_ip: 20
   ventana_ip_segundos: 600
 
-# Interfaz de las rutas de pagina (T-61, T-67). `spa` (por omision): el index.html de la
-# SPA React construida en app/estaticos/spa/ (`python tareas.py front`; `arriba` y `dev`
-# la construyen si falta). `htmx`: las paginas Jinja, respaldo hasta T-68 (2 dic). Volver a
-# htmx en un paso, sin tocar este archivo: CENTINELA_PORTAL__INTERFAZ=htmx
-portal:
-  interfaz: spa
-
 # Respaldos de la base (D-74): mongodump y mongorestore desde el portal del administrador.
 # `directorio` es donde quedan el archivo y su manifiesto; relativo = desde la raiz del repo
 # (carpeta ignorada por git). Compose lo mueve a un volumen con CENTINELA_RESPALDOS__DIRECTORIO.

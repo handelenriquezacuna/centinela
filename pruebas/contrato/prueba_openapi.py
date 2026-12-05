@@ -35,7 +35,6 @@ def prueba_estan_publicadas_las_rutas_decididas() -> None:
         "/api/v1/cliente/{token}/respuesta",
         "/api/v1/simulador-sms",
         "/api/v1/alertas",
-        "/api/v1/alertas/flujo",
         "/api/v1/alertas/eventos",
         "/api/v1/alertas/{alerta_id}/detalle",
         "/api/v1/alertas/{alerta_id}/transiciones",
@@ -255,7 +254,7 @@ def prueba_el_canal_sse_se_publica_como_flujo_de_eventos() -> None:
     intentaria leer el cuerpo entero antes de procesar el primer evento, que es
     exactamente lo que un flujo infinito no permite.
     """
-    respuesta = ESQUEMA["paths"]["/api/v1/alertas/flujo"]["get"]["responses"]["200"]
+    respuesta = ESQUEMA["paths"]["/api/v1/alertas/eventos"]["get"]["responses"]["200"]
 
     assert "text/event-stream" in respuesta["content"]
     assert "application/json" not in respuesta["content"]
@@ -268,7 +267,7 @@ def prueba_el_canal_publica_la_cabecera_de_reanudacion() -> None:
     """`Last-Event-ID` es parte del contrato, no un detalle de implementacion."""
     parametros = {
         parametro["name"]
-        for parametro in ESQUEMA["paths"]["/api/v1/alertas/flujo"]["get"]["parameters"]
+        for parametro in ESQUEMA["paths"]["/api/v1/alertas/eventos"]["get"]["parameters"]
     }
 
     assert parametros == {"Last-Event-ID", "ultimo_evento"}

@@ -348,22 +348,6 @@ class AjustesSesion(BaseModel):
     ventana_ip_segundos: int = Field(default=600, ge=1, le=24 * 3600)
 
 
-class AjustesPortal(BaseModel):
-    """Que interfaz sirven las rutas de pagina (T-61, T-67, D-60 a D-63). Tecnico.
-
-    - `spa` (por omision desde T-67): `/`, `/panel`, `/detalle/...` y las demas devuelven
-      el `index.html` de la SPA React construida en `app/estaticos/spa/`
-      (`python tareas.py front`). Las rutas HTMX que no son de pagina (fragmentos,
-      formularios) siguen registradas mientras viva el respaldo.
-    - `htmx`: las paginas Jinja + HTMX. Respaldo hasta T-68 (2 de diciembre), que lo
-      retira. Se vuelve a el con `CENTINELA_PORTAL__INTERFAZ=htmx`. Ver docs/06-plataforma.md.
-    """
-
-    model_config = ConfigDict(extra="forbid")
-
-    interfaz: Literal["htmx", "spa"] = "spa"
-
-
 class AjustesRespaldos(BaseModel):
     """Respaldos de la base (D-74, Unidad 8.6): donde se guardan y cuanto se espera.
 
@@ -502,7 +486,6 @@ class Ajustes(BaseSettings):
     rasgos_grafo: AjustesRasgosGrafo = AjustesRasgosGrafo()
     perfiles: AjustesPerfiles = AjustesPerfiles()
     sesion: AjustesSesion = AjustesSesion()
-    portal: AjustesPortal = AjustesPortal()
     respaldos: AjustesRespaldos = AjustesRespaldos()
     registro: AjustesRegistro = AjustesRegistro()
     generador: AjustesGenerador = Field(default_factory=AjustesGenerador)

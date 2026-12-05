@@ -1,10 +1,9 @@
 """La SPA servida por FastAPI y su sesion (T-61). Sin Mongo y sin construir la SPA.
 
-- `portal.interfaz`: `spa` por omision (T-67); las rutas de pagina devuelven el
-  `index.html` del build, el guardia decide igual que siempre y los fragmentos HTMX siguen
-  vivos mientras dure el respaldo `htmx` (lo retira T-68).
-- La SPA entra por `POST /api/v1/sesion`, que deja la MISMA cookie HttpOnly y
-  SameSite=Strict que `/login`; pregunta quien es con `GET /api/v1/sesion` y sale con
+- Las rutas de pagina devuelven el `index.html` del build (la SPA es la unica interfaz
+  desde T-68) y el guardia decide igual que siempre.
+- La SPA entra por `POST /api/v1/sesion`, que deja la cookie HttpOnly y
+  SameSite=Strict; pregunta quien es con `GET /api/v1/sesion` y sale con
   `DELETE /api/v1/sesion`. Nunca necesita el token en JavaScript.
 """
 
@@ -18,13 +17,11 @@ import pytest_asyncio
 from asgi_lifespan import LifespanManager
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
-from pydantic import ValidationError
 
 from app.api.dependencias import dep_repo_alertas, dep_repo_casos_destino
 from app.api.rutas import spa
 from app.api.rutas.acceso import dep_repo_agentes
 from app.main import crear_aplicacion
-from app.nucleo.config import Ajustes
 from app.seguridad.permisos import resolver_acceso
 from pruebas.dobles.casos_demo import RepoCasosFalso
 from pruebas.dobles.repo_agentes_falso import CONTRASENA, RepoAgentesFalso
@@ -42,8 +39,8 @@ def build_spa(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return tmp_path
 
 
-def _app(interfaz: str) -> FastAPI:
-    creada = crear_aplicacion(interfaz)
+def _app() -> FastAPI:
+    creada = crear_aplicacion()
     alertas = RepoAlertasFalso([])
     creada.dependency_overrides[dep_repo_alertas] = lambda: alertas
     creada.dependency_overrides[dep_repo_casos_destino] = lambda: RepoCasosFalso(alertas)
@@ -53,30 +50,10 @@ def _app(interfaz: str) -> FastAPI:
 
 @pytest_asyncio.fixture
 async def http_spa(build_spa: Path) -> AsyncIterator[AsyncClient]:
-    async with LifespanManager(_app("spa")) as gestionada, AsyncClient(
+    async with LifespanManager(_app()) as gestionada, AsyncClient(
         transport=ASGITransport(app=gestionada.app), base_url="http://pruebas"
     ) as cliente:
         yield cliente
-
-
-# ---------------------------------------------------------------------------
-# Configuracion
-# ---------------------------------------------------------------------------
-
-
-def prueba_la_interfaz_por_omision_es_spa_y_el_entorno_vuelve_a_htmx(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """T-67: la SPA es el portal por omision; HTMX queda a una variable de distancia."""
-    monkeypatch.delenv("CENTINELA_PORTAL__INTERFAZ", raising=False)
-    assert Ajustes().portal.interfaz == "spa"
-    assert crear_aplicacion().state.interfaz == "spa"
-    monkeypatch.setenv("CENTINELA_PORTAL__INTERFAZ", "htmx")
-    assert Ajustes().portal.interfaz == "htmx"
-    assert crear_aplicacion().state.interfaz == "htmx"
-    monkeypatch.setenv("CENTINELA_PORTAL__INTERFAZ", "react")
-    with pytest.raises(ValidationError):
-        Ajustes()
 
 
 # ---------------------------------------------------------------------------
@@ -126,14 +103,12 @@ async def prueba_un_rol_sin_permiso_recibe_la_spa_con_403(http_spa: AsyncClient)
 
 
 @pytest.mark.asyncio
-async def prueba_la_api_y_los_fragmentos_htmx_siguen_iguales(http_spa: AsyncClient) -> None:
+async def prueba_la_api_y_la_salud_no_pasan_por_la_spa(http_spa: AsyncClient) -> None:
     api = await http_spa.get("/api/v1/alertas", headers=encabezados_de())
     assert api.status_code == 200 and api.headers["content-type"] == "application/json"
     sin_sesion = await http_spa.get("/api/v1/alertas")
     assert sin_sesion.status_code == 401
     assert sin_sesion.json()["error"]["codigo"] == "no_autenticado"
-    fragmento = await http_spa.get("/panel/cola", headers=encabezados_de())
-    assert fragmento.status_code == 200 and fragmento.text != INDICE
     assert (await http_spa.get("/salud")).status_code == 200
 
 
@@ -143,13 +118,12 @@ async def prueba_sin_build_la_pagina_explica_como_construirla(
 ) -> None:
     monkeypatch.setattr(spa, "RUTA_SPA", tmp_path / "no-existe")
     async with AsyncClient(
-        transport=ASGITransport(app=_app("spa")), base_url="http://pruebas"
+        transport=ASGITransport(app=_app()), base_url="http://pruebas"
     ) as cliente:
         respuesta = await cliente.get("/panel", headers=encabezados_de())
 
     assert respuesta.status_code == 503
     assert "python tareas.py front" in respuesta.text
-    assert "CENTINELA_PORTAL__INTERFAZ=htmx" in respuesta.text
 
 
 @pytest.mark.asyncio
@@ -159,22 +133,11 @@ async def prueba_sin_build_un_rol_sin_permiso_sigue_recibiendo_403(
     """Una negacion no se disfraza de caida: sin build el 403 sigue siendo 403."""
     monkeypatch.setattr(spa, "RUTA_SPA", tmp_path / "no-existe")
     async with AsyncClient(
-        transport=ASGITransport(app=_app("spa")), base_url="http://pruebas"
+        transport=ASGITransport(app=_app()), base_url="http://pruebas"
     ) as cliente:
         respuesta = await cliente.get("/tablero", headers=encabezados_de("agente"))
 
     assert respuesta.status_code == 403
-
-
-@pytest.mark.asyncio
-async def prueba_con_htmx_las_paginas_siguen_siendo_jinja(build_spa: Path) -> None:
-    async with AsyncClient(
-        transport=ASGITransport(app=_app("htmx")), base_url="http://pruebas"
-    ) as cliente:
-        respuesta = await cliente.get("/panel", headers=encabezados_de())
-
-    assert respuesta.status_code == 200
-    assert respuesta.text != INDICE and "Panel de alertas" in respuesta.text
 
 
 # ---------------------------------------------------------------------------
@@ -183,7 +146,7 @@ async def prueba_con_htmx_las_paginas_siguen_siendo_jinja(build_spa: Path) -> No
 
 
 @pytest.mark.asyncio
-async def prueba_el_login_de_la_api_deja_la_misma_cookie_que_el_portal(
+async def prueba_el_login_de_la_api_deja_la_cookie_de_sesion(
     http_spa: AsyncClient,
 ) -> None:
     respuesta = await http_spa.post(

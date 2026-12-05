@@ -334,7 +334,7 @@ async def prueba_el_lifespan_lanza_d2_y_estado_lo_muestra_corriendo(
         monkeypatch.setenv("CENTINELA_NOTIFICACIONES__SMTP_HOST", "127.0.0.1")
         monkeypatch.setenv("CENTINELA_NOTIFICACIONES__SMTP_PUERTO", str(smtp.puerto))
         obtener_ajustes.cache_clear()
-        async with LifespanManager(crear_aplicacion("htmx")) as gestionada, AsyncClient(
+        async with LifespanManager(crear_aplicacion()) as gestionada, AsyncClient(
             transport=ASGITransport(app=gestionada.app), base_url="http://pruebas"
         ) as cliente:
 
@@ -365,7 +365,7 @@ async def prueba_con_notificaciones_apagadas_d2_no_se_lanza(
     monkeypatch.setenv("CENTINELA_MONGO__BASE", BASE_D2)
     monkeypatch.setenv("CENTINELA_NOTIFICACIONES__ACTIVA", "false")
     obtener_ajustes.cache_clear()
-    async with LifespanManager(crear_aplicacion("htmx")) as gestionada, AsyncClient(
+    async with LifespanManager(crear_aplicacion()) as gestionada, AsyncClient(
         transport=ASGITransport(app=gestionada.app), base_url="http://pruebas"
     ) as cliente:
         fila = await _estado_de_d2(cliente)

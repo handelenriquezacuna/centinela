@@ -1,7 +1,6 @@
 /*
  * Filtros de la busqueda forense: del formulario (texto) a los parametros de
- * GET /api/v1/transacciones, con las mismas reglas que `leer_filtro` de
- * app/api/rutas/paginas_busqueda.py.
+ * GET /api/v1/transacciones.
  *
  * - Vacio significa "sin filtro".
  * - Las fechas del formulario son dias de Costa Rica: `desde` es el inicio de ese dia y

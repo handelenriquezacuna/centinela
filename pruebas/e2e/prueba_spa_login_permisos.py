@@ -1,6 +1,6 @@
 """Recorridos 1 y 5 en la SPA (T-67): entrar al portal y que el rol decida las pantallas.
 
-Son los pares de `htmx/prueba_login.py` y `htmx/prueba_permisos.py`, contra el servidor
+Login y permisos, contra el servidor
 principal (`base_url`, la SPA). La entrada correcta con cookie esta en
 `prueba_spa_panel.py` y la negacion del agente en `prueba_spa_tablero_reglas.py`.
 """

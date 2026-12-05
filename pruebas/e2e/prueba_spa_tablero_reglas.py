@@ -1,6 +1,6 @@
 """La SPA (T-66, fase 2C): tablero del supervisor y reglas con su politica.
 
-Contra `servidor_e2e` (la SPA, interfaz por omision desde T-67), igual que `prueba_spa_panel.py`: navegador
+Contra `servidor_e2e` (la SPA), igual que `prueba_spa_panel.py`: navegador
 -> index.html de la SPA -> API JSON -> Mongo. Los selectores son por rol y etiqueta
 accesible. Lo que estas pruebas editan (reglas, politica, rollup) vive en la base e2e y se
 devuelve a como estaba al terminar: nunca se toca la base viva.

@@ -11,10 +11,8 @@ Orden de la sesion, y no otro:
    Todo ANTES de arrancar el servidor: D1 empieza desde "ahora" y no debe procesar el demo.
 2. Se arranca `uvicorn` en un puerto libre, como subproceso, con la URI y la base de la
    prueba por variables de entorno (la unica forma de moverlas: `app/nucleo/config.py`).
-   Es `servidor_e2e`, con la interfaz por omision: la SPA (T-67). Necesita el build
-   (`python tareas.py front`). Las e2e del respaldo HTMX viven en `htmx/` y van contra
-   `servidor_htmx`, otro `uvicorn` sobre la misma base con `portal.interfaz: htmx`,
-   mientras HTMX exista (lo retira T-68).
+   Es `servidor_e2e`: la SPA, unica interfaz del portal (T-68). Necesita el build
+   (`python tareas.py front`).
 3. Se espera a que D1 haya abierto su change stream (aparece su token en
    `deteccion_estado`); una insercion anterior se perderia.
 
@@ -189,9 +187,9 @@ def _esperar_disparadores(segundos: int = 30) -> None:
 
 @contextmanager
 def _uvicorn(
-    uri: str, *, interfaz: str, smtp_puerto: int, entorno_extra: dict[str, str] | None = None
+    uri: str, *, smtp_puerto: int, entorno_extra: dict[str, str] | None = None
 ) -> Iterator[str]:
-    """Un `uvicorn` real en un puerto libre, con la base de la prueba y la interfaz pedida."""
+    """Un `uvicorn` real en un puerto libre, con la base de la prueba."""
     puerto = _puerto_libre()
     # Los respaldos (D-74) de la e2e caen en un directorio temporal, no en el repo.
     respaldos = tempfile.mkdtemp(prefix="centinela-e2e-respaldos-")
@@ -201,7 +199,6 @@ def _uvicorn(
         "CENTINELA_MONGO__URI": uri,
         "CENTINELA_MONGO__BASE": BASE_E2E,
         "CENTINELA_SESION__CLAVE": CLAVE_DE_PRUEBAS,
-        "CENTINELA_PORTAL__INTERFAZ": interfaz,
         # D2 (H-11) manda su correo al SMTP en proceso de la prueba, no al 1025 de nadie.
         "CENTINELA_NOTIFICACIONES__SMTP_HOST": "127.0.0.1",
         "CENTINELA_NOTIFICACIONES__SMTP_PUERTO": str(smtp_puerto),
@@ -262,24 +259,10 @@ def servidor_e2e(servidor_smtp: ServidorSmtp) -> Iterator[str]:
     _sembrar(uri)
     con_base(_cargar_agentes_y_demo, uri)
     try:
-        with _uvicorn(uri, interfaz="spa", smtp_puerto=servidor_smtp.puerto) as url:
+        with _uvicorn(uri, smtp_puerto=servidor_smtp.puerto) as url:
             yield url
     finally:
         con_base(_borrar_base, uri)
-
-
-@pytest.fixture(scope="session")
-def servidor_htmx(servidor_e2e: str, servidor_smtp: ServidorSmtp) -> Iterator[str]:
-    """Otro `uvicorn` sobre la MISMA base, con `portal.interfaz: htmx` (respaldo, T-67).
-
-    Existe mientras viva el respaldo HTMX (T-68 lo retira): las e2e de `htmx/` van contra
-    este. Los dos procesos corren D1 sobre la misma base; el indice unico de
-    `alertas.transaccion_id` hace que una transaccion siga dando UNA alerta (lo mismo que
-    prueba la resiliencia de T-52). El canal SSE de este servidor ve las alertas que
-    escriba cualquiera de los dos: lee el change stream, no un bus en memoria.
-    """
-    with _uvicorn(_uri(), interfaz="htmx", smtp_puerto=servidor_smtp.puerto) as url:
-        yield url
 
 
 @pytest.fixture(scope="session")
@@ -289,10 +272,17 @@ def servidor_sesion_corta(servidor_e2e: str, servidor_smtp: ServidorSmtp) -> Ite
     Con 2 minutos el aviso de "tu sesion vence" sale a los 60 s; con el servidor normal
     (60 minutos) no se podria probar sin esperar una hora. Aparte para que las demas
     pruebas no vean el aviso a mitad de un recorrido.
+
+    Sin D2 (`notificaciones.activa: false`): un solo D2 por base. Con dos procesando el
+    mismo SMS, el segundo rota el `enlace_hash` y el texto del SMS queda con un token que
+    ya no existe ("Este enlace ya no sirve").
     """
     with _uvicorn(
-        _uri(), interfaz="spa", smtp_puerto=servidor_smtp.puerto,
-        entorno_extra={"CENTINELA_SESION__MINUTOS": "2"},
+        _uri(), smtp_puerto=servidor_smtp.puerto,
+        entorno_extra={
+            "CENTINELA_SESION__MINUTOS": "2",
+            "CENTINELA_NOTIFICACIONES__ACTIVA": "false",
+        },
     ) as url:
         yield url
 
@@ -343,7 +333,7 @@ def base_url(servidor_e2e: str) -> str:
 def browser_context_args(
     browser_context_args: dict[str, Any], servidor_e2e: str
 ) -> dict[str, Any]:
-    """Los contextos de este nivel van a la SPA, explicito (`htmx/` lo cambia por el suyo)."""
+    """Los contextos van a la SPA, explicito."""
     return {**browser_context_args, "base_url": servidor_e2e}
 
 

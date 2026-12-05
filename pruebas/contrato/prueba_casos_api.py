@@ -1,13 +1,13 @@
-"""Contrato de la vista por casos y del lote (T-56), sin Mongo.
+"""Contrato del lote por cuenta destino (T-56), sin Mongo.
 
-El repositorio de alertas y el de casos son dobles en memoria. Se verifica lo que se ve
-y lo que se promete por HTTP: la vista por caso, el fragmento de un caso, el lote con 409
-parcial, el tope de cantidad, los permisos de la tabla y que nada se cierra solo.
+El repositorio de alertas y el de casos son dobles en memoria. Se verifica lo que se
+promete por HTTP: el lote con 409 parcial, el tope de cantidad, los permisos de la tabla
+y que nada se cierra solo. La vista por cuenta destino (GET /casos-destino) esta en
+`prueba_lecturas_portal.py`.
 """
 
 from __future__ import annotations
 
-import re
 from collections.abc import AsyncIterator
 from typing import Any
 
@@ -43,7 +43,7 @@ async def armar() -> AsyncIterator[Any]:
         agente: str = "AGT-001",
     ) -> tuple[AsyncClient, RepoAlertasFalso]:
         repo = RepoAlertasFalso(documentos)
-        aplicacion = crear_aplicacion("htmx")
+        aplicacion = crear_aplicacion()
         aplicacion.dependency_overrides[dep_repo_alertas] = lambda: repo
         aplicacion.dependency_overrides[dep_repo_casos_destino] = lambda: RepoCasosFalso(repo, en_riesgo)
         gestor = LifespanManager(aplicacion)
@@ -64,82 +64,6 @@ async def armar() -> AsyncIterator[Any]:
 
 def prueba_el_doble_de_casos_cumple_el_protocolo() -> None:
     assert isinstance(RepoCasosFalso(RepoAlertasFalso([])), ProtocoloRepoCasosDestino)
-
-
-# --- Vista por caso ------------------------------------------------------------------
-
-
-@pytest.mark.asyncio
-async def prueba_la_vista_por_caso_muestra_el_caso_con_su_resumen(armar: Any) -> None:
-    cliente, _ = await armar(caso_de_la_mula())
-    html = (await cliente.get("/panel?vista=casos")).text
-    assert 'id="caso-6033-9001"' in html
-    assert re.findall(r'id="alerta-(ALR-\d+)"', html) == [
-        "ALR-101", "ALR-103", "ALR-102", "ALR-105",
-    ]
-    assert "₡520.000" in html and "CRC" not in html.split("<main")[1]
-    assert "En lista de riesgo" in html
-    assert "3 víctimas en 12 min y la cuenta ya está reportada: candidata a confirmar." in html
-    assert "24/09/2026 22:00" in html
-    assert 'sse-connect="/api/v1/alertas/flujo"' in html
-    assert 'aria-current="page">Por cuenta destino' in html
-
-
-@pytest.mark.asyncio
-async def prueba_la_vista_por_omision_es_por_cuenta_destino_y_se_recuerda(armar: Any) -> None:
-    cliente, _ = await armar(caso_de_la_mula())
-    por_omision = (await cliente.get("/panel")).text
-    assert 'id="casos"' in por_omision and 'id="cola"' not in por_omision
-    await cliente.get("/panel?vista=alertas")
-    recordada = (await cliente.get("/panel")).text
-    assert 'id="cola"' in recordada and 'id="casos"' not in recordada
-    await cliente.get("/panel?vista=casos")
-    assert 'id="casos"' in (await cliente.get("/panel")).text
-    # Una vista desconocida no rompe: cae en la de omision.
-    otro = (await armar(caso_de_la_mula()))[0]
-    assert 'id="casos"' in (await otro.get("/panel?vista=cualquiera")).text
-
-
-@pytest.mark.asyncio
-async def prueba_la_interfaz_nunca_dice_caso_a_secas(armar: Any) -> None:
-    """D-56: "caso" es la coleccion `casos` (CAS-xxx); el panel dice cuenta destino."""
-    cliente, _ = await armar(caso_de_la_mula())
-    for ruta in ("/panel", "/panel/casos", f"/panel/casos/{MULA}"):
-        html = (await cliente.get(ruta)).text
-        visible = re.sub(r"<[^>]+>", " ", html)
-        assert not re.search(r"\b[Cc]asos?\b", visible), ruta
-        atributos = " ".join(re.findall(r'(?:aria-label|title|placeholder)="([^"]*)"', html))
-        assert not re.search(r"\b[Cc]asos?\b", atributos), ruta
-    assert "Por cuenta destino" in (await cliente.get("/panel")).text
-    assert "Por alerta" in (await cliente.get("/panel")).text
-
-
-@pytest.mark.asyncio
-async def prueba_un_caso_no_cierra_nada_solo(armar: Any) -> None:
-    cliente, repo = await armar(caso_de_la_mula())
-    await cliente.get("/panel?vista=casos")
-    await cliente.get(f"/panel/casos/{MULA}")
-    assert repo.escrituras == 0
-
-
-@pytest.mark.asyncio
-async def prueba_el_fragmento_de_un_caso_y_el_vacio(armar: Any) -> None:
-    cliente, _ = await armar(caso_de_la_mula())
-    unico = await cliente.get(f"/panel/casos/{MULA}")
-    assert unico.status_code == 200 and "<html" not in unico.text
-    assert unico.text.count('class="caso ') == 1
-    vacio = await cliente.get("/panel/casos/9999-0000")
-    assert vacio.status_code == 200 and vacio.text == ""
-    todos = await cliente.get("/panel/casos")
-    assert re.findall(r'<section id="caso-([\d-]+)"', todos.text) == [MULA, "3390-6612"]
-
-
-@pytest.mark.asyncio
-async def prueba_la_vista_por_caso_escapa_el_nombre(armar: Any) -> None:
-    docs = [alerta_de_caso(1, cliente="<b>Maria</b>")]
-    cliente, _ = await armar(docs)
-    html = (await cliente.get("/panel?vista=casos")).text
-    assert "<b>Maria" not in html and "&lt;b&gt;Maria" in html
 
 
 # --- Lote por la API -----------------------------------------------------------------
@@ -243,50 +167,6 @@ async def prueba_el_lote_sin_sesion_es_401_y_sin_permiso_es_403(armar: Any) -> N
     assert repo.escrituras == 1
 
 
-# --- Lote desde el portal ------------------------------------------------------------
-
-
-@pytest.mark.asyncio
-async def prueba_el_lote_del_portal_devuelve_el_caso_con_el_resultado(armar: Any) -> None:
-    docs = caso_de_la_mula()
-    docs.append(alerta_de_caso(106, estado=EstadoAlerta.EN_REVISION, agente_id="AGT-002", minuto=2))
-    cliente, repo = await armar(docs)
-    respuesta = await cliente.post(
-        "/panel/lote",
-        data={
-            "cuenta": MULA, "destino": "en_revision", "nota": "revisando",
-            "alerta": ["ALR-101", "ALR-102", "ALR-106"],
-        },
-    )
-    assert respuesta.status_code == 200
-    html = respuesta.text
-    assert "Pasaron 2 de 3" in html and "En revisión" in html
-    assert "ALR-106" in html and "(409)" in html and "no puede pasar de En revisión" in html
-    assert 'id="caso-6033-9001"' in html
-    historial = (await repo.obtener("ALR-101"))["historial"][-1]
-    assert historial["nota"] == f"[lote en {MULA}] revisando"
-
-
-@pytest.mark.asyncio
-async def prueba_el_lote_del_portal_sin_seleccion_es_422_con_mensaje(armar: Any) -> None:
-    cliente, repo = await armar(caso_de_la_mula())
-    respuesta = await cliente.post("/panel/lote", data={"cuenta": MULA, "destino": "en_revision"})
-    assert respuesta.status_code == 422
-    assert "Selecciona al menos una alerta" in respuesta.text
-    assert repo.escrituras == 0
-
-
-@pytest.mark.asyncio
-async def prueba_el_lote_que_cierra_el_caso_deja_solo_el_resultado(armar: Any) -> None:
-    docs = [alerta_de_caso(1, estado=EstadoAlerta.EN_REVISION, agente_id="AGT-001")]
-    cliente, _ = await armar(docs)
-    respuesta = await cliente.post(
-        "/panel/lote", data={"cuenta": MULA, "destino": "descartada", "alerta": ["ALR-001"]}
-    )
-    assert "Pasaron 1 de 1" in respuesta.text
-    assert "ya no tiene alertas abiertas" in respuesta.text
-
-
 # --- Escalar en lote: un solo CAS por cuenta destino (D-57) ----------------------------
 
 
@@ -353,13 +233,3 @@ async def prueba_la_escalacion_individual_no_cambia(armar: Any) -> None:
     assert sorted(repo.casos) == ["CAS-001", "CAS-002"]
     # Un caso por alerta y sin los campos del lote.
     assert set(repo.casos["CAS-001"]) == {"_id", "alertas", "estado", "esquema_version", "fecha_apertura"}
-
-
-@pytest.mark.asyncio
-async def prueba_el_portal_muestra_el_caso_abierto_una_vez(armar: Any) -> None:
-    cliente, _ = await armar([_en_revision(1), _en_revision(2)])
-    respuesta = await cliente.post(
-        "/panel/lote", data={"cuenta": MULA, "destino": "escalada", "alerta": ["ALR-001", "ALR-002"]}
-    )
-    assert respuesta.text.count("CAS-001") == 1
-    assert "Pasaron 2 de 2" in respuesta.text

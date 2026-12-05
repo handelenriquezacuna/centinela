@@ -11,7 +11,7 @@ import { MarcoPagina } from "../componentes/MarcoPagina";
 import { destinoSeguro } from "../destino";
 
 /**
- * Iniciar sesion. Mismos rotulos que la pantalla HTMX ("Identificador", "Contraseña",
+ * Iniciar sesion. Rotulos ("Identificador", "Contraseña",
  * "Entrar"): las pruebas e2e los buscan por etiqueta accesible. Al entrar se vuelve a
  * `?siguiente=` si es una ruta interna (`destinoSeguro`); sin el, a la pagina de inicio del rol.
  */

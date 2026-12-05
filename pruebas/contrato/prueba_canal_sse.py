@@ -1,8 +1,8 @@
-"""El contrato del canal SSE de alertas, sin Mongo.
+"""El contrato del canal SSE de alertas (`app/api/canal.py`), sin Mongo.
 
-Estas pruebas fijan la forma del evento, que es lo que el portal (H-17) va a consumir:
-nombre del evento, el token de reanudacion como `id`, el cuerpo como HTML sin
-serializar, y el evento `resincronizar` cuando el token no sirve.
+Estas pruebas fijan el bucle del canal, que es lo que la SPA (H-17) consume: nombre del
+evento, el token de reanudacion como `id`, y el evento `resincronizar` cuando el token no
+sirve. El cuerpo JSON de cada evento esta en `prueba_canal_json.py`.
 
 Lo que estas pruebas NO cubren, dicho para que nadie lo suponga cubierto: la reanudacion
 contra un change stream **de verdad**. Aqui se ejercita la traduccion contra un doble
@@ -18,8 +18,6 @@ diminuto, que es un ambiente aparte del que usa el resto del suite.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
-
 import pytest
 from fastapi import status
 from httpx import ASGITransport, AsyncClient
@@ -34,35 +32,22 @@ from app.api.canal import (
     id_desde_token,
     token_desde_id,
 )
+from app.api.canal_json import evento_alerta_json, evento_resincronizar_json
 from app.api.dependencias import dep_flujo_alertas
 from app.main import crear_aplicacion
 from app.repos.flujo_alertas import CambioAlerta, ProtocoloFlujoAlertas
+from pruebas.dobles.casos_demo import alerta_de_caso
 from pruebas.dobles.flujo_falso import FlujoAlertasFalso, token
 from pruebas.sesiones import encabezados_de
 
-RUTA = "/api/v1/alertas/flujo"
+RUTA = "/api/v1/alertas/eventos"
 REINTENTO_MS = 3000
-
-ALERTA_DEMO = {
-    "_id": "ALR-001",
-    "transaccion_id": "TXN-001",
-    "severidad": "CRITICA",
-    "puntaje": 75,
-    "estado": "nueva",
-    "cuenta_origen": "8712-4455",
-    "cuenta_destino": "6033-9001",
-    "monto_crc": 280_000,
-    "moneda": "CRC",
-    "cliente_nombre": "Maria Rodriguez",
-    "fecha_creacion": datetime(2026, 9, 25, 4, 47, tzinfo=UTC),
-}
-
 
 def cambio(numero: int, *, operacion: str = "insert", **campos: object) -> CambioAlerta:
     return CambioAlerta(
         token=token(numero),
         operacion=operacion,
-        documento={**ALERTA_DEMO, **campos},
+        documento={**alerta_de_caso(numero), **campos},
     )
 
 
@@ -70,7 +55,11 @@ async def recoger(flujo: ProtocoloFlujoAlertas, **argumentos: object) -> list[Se
     return [
         evento
         async for evento in eventos_de_alertas(
-            flujo, reintento_ms=REINTENTO_MS, **argumentos
+            flujo,
+            reintento_ms=REINTENTO_MS,
+            construir_alerta=evento_alerta_json,
+            construir_resincronizar=evento_resincronizar_json,
+            **argumentos,
         )
     ]
 
@@ -143,36 +132,14 @@ async def prueba_cada_alerta_sale_con_su_token_como_id() -> None:
     ]
 
 
-@pytest.mark.asyncio
-async def prueba_el_cuerpo_es_html_y_no_json() -> None:
-    """La trampa del canal, verificada sobre los bytes que salen por el cable.
-
-    El panel inserta el cuerpo en el DOM con HTMX. Si el evento se construyera con
-    `JSONServerSentEvent`, el HTML llegaria entre comillas y con las comillas internas
-    escapadas, y el agente veria el marcado como texto. Con `ServerSentEvent` sale
-    verbatim. Esta prueba lee `encode()` para que la garantia no dependa de recordar
-    cual de las dos clases hace que.
-    """
-    eventos = await recoger(FlujoAlertasFalso([cambio(1)]))
-    alerta = next(evento for evento in eventos if evento.event == EVENTO_ALERTA)
-
-    cable = alerta.encode().decode("utf-8")
-
-    assert "data: <div id=\"alerta-ALR-001\"" in cable
-    assert '\\"' not in cable, "el HTML llega verbatim, no serializado como JSON"
-    assert "data: \"<div" not in cable, "el cuerpo no puede venir entrecomillado"
-    assert f"event: {EVENTO_ALERTA}" in cable
-    assert "Crítica" in cable and "₡280.000" in cable and "Maria Rodriguez" in cable
-
-
 def prueba_el_canal_no_usa_la_variante_json_del_evento() -> None:
     """Contraprueba de la de arriba, sobre el codigo fuente.
 
     `sse-starlette` trae dos clases: `ServerSentEvent`, que escribe `data` tal cual, y
-    `JSONServerSentEvent`, que lo pasa por `json.dumps`. Para un cuerpo HTML la
-    segunda es un error silencioso, asi que el canal no la importa. La prueba mira el
-    fuente porque el dia que alguien la use, la falla se ve en el navegador y no en
-    ninguna asercion.
+    `JSONServerSentEvent`, que lo pasa por `json.dumps`. El JSON ya viene serializado
+    (una sola vez, en `canal_json.py`), asi que usar la segunda lo entrecomillaria: un
+    error silencioso. La prueba mira el fuente porque el dia que alguien la use, la
+    falla se ve en el navegador y no en ninguna asercion.
     """
     from pathlib import Path
 
@@ -182,40 +149,6 @@ def prueba_el_canal_no_usa_la_variante_json_del_evento() -> None:
     )
 
     assert "JSONServerSentEvent(" not in codigo
-
-
-@pytest.mark.asyncio
-async def prueba_el_fragmento_escapa_lo_que_viene_de_los_datos() -> None:
-    """`cliente_nombre` es dato que el sistema no controla y se inserta en el DOM.
-
-    Sin escape, un nombre con `<script>` seria una inyeccion en la pantalla del agente.
-    """
-    eventos = await recoger(
-        FlujoAlertasFalso([cambio(1, cliente_nombre="<script>alert(1)</script>")])
-    )
-    alerta = next(evento for evento in eventos if evento.event == EVENTO_ALERTA)
-
-    assert "<script>" not in str(alerta.data)
-    assert "&lt;script&gt;" in str(alerta.data)
-
-
-@pytest.mark.asyncio
-async def prueba_la_operacion_viaja_en_el_fragmento() -> None:
-    """El panel agrega una alerta nueva y reemplaza una que cambio de estado.
-
-    Para poder decidir cual de las dos cosas hace, necesita saber si el cambio fue un
-    `insert` o un `update`.
-    """
-    eventos = await recoger(
-        FlujoAlertasFalso([cambio(1, operacion="update", estado="en_revision")])
-    )
-    alerta = next(evento for evento in eventos if evento.event == EVENTO_ALERTA)
-
-    assert 'data-operacion="update"' in str(alerta.data)
-    assert 'data-estado="en_revision"' in str(alerta.data)
-    assert 'id="alerta-ALR-001"' in str(alerta.data), (
-        "el id del elemento permite reemplazar la fila en vez de duplicarla"
-    )
 
 
 # ---------------------------------------------------------------------------
@@ -325,7 +258,7 @@ async def prueba_la_ruta_sirve_un_flujo_de_eventos() -> None:
     cuerpo = respuesta.text
     assert f"event: {EVENTO_ALERTA}" in cuerpo
     assert f"id: {id_desde_token(token(1))}" in cuerpo
-    assert 'data: <div id="alerta-ALR-001"' in cuerpo
+    assert 'data: {"formato":1,"operacion":"insert"' in cuerpo
     assert f"retry: {REINTENTO_MS}" in cuerpo
 
 

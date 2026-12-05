@@ -1,5 +1,5 @@
 /*
- * Atajos de teclado del panel, con la misma regla que `app/estaticos/atajos.js`:
+ * Atajos de teclado del panel:
  *
  *   j / k   bajar / subir una fila       x       marcar la fila (vista por cuenta destino)
  *   Enter   abrir el detalle             ?       mostrar u ocultar la ayuda

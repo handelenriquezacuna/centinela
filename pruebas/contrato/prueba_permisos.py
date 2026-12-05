@@ -119,8 +119,6 @@ def prueba_sin_sesion_solo_es_publico_login_salud_y_lo_necesario_para_entrar() -
     assert publicas == {
         ("GET", "/"),
         ("GET", "/login"),
-        ("POST", "/login"),
-        ("POST", "/salir"),
         ("GET", "/salud"),
         ("POST", "/api/v1/sesion"),
         ("DELETE", "/api/v1/sesion"),
@@ -135,13 +133,7 @@ def prueba_sin_sesion_solo_es_publico_login_salud_y_lo_necesario_para_entrar() -
 # Negado: respuesta HTTP real
 # ---------------------------------------------------------------------------
 
-# El area de Administracion existe solo con la interfaz SPA (no hubo version HTMX de ella):
-# `aplicacion` es la app HTMX, asi que su 401/403 se prueba en `prueba_portal_spa.py`.
-# T-82: la bandeja del simulador de SMS (`/simulador-sms`) tampoco tuvo version HTMX.
-SOLO_SPA = ("/administracion", "/simulador-sms")
-PROTEGIDAS = [
-    a for a in ACCESOS if a.permiso is not None and not a.ruta.startswith(SOLO_SPA)
-]
+PROTEGIDAS = [a for a in ACCESOS if a.permiso is not None]
 
 
 def _id(acceso: Acceso) -> str:
@@ -185,8 +177,8 @@ async def prueba_cada_ruta_contra_cada_rol_niega_con_403_lo_que_no_le_toca(
     assert respuesta.status_code == 403
     if es_superficie_api(ruta):
         assert respuesta.json()["error"]["codigo"] == "prohibido"
-    else:
-        assert "Acceso denegado" in respuesta.text
+    # Una pagina responde 403 con el `index.html` de la SPA (o su aviso sin build): la
+    # pantalla de acceso denegado la dibuja React (`prueba_portal_spa.py`).
 
 
 # ---------------------------------------------------------------------------
@@ -245,13 +237,13 @@ def prueba_permisos_de_cada_rol_segun_la_historia() -> None:
 
     for ruta in ("/panel", "/detalle/ALR-001", "/busqueda", "/red-mulas/8712-4455"):
         assert puede(RolAgente.AGENTE, "GET", ruta)
-    assert puede(RolAgente.AGENTE, "POST", "/detalle/ALR-001/transicion")
+    assert puede(RolAgente.AGENTE, "POST", "/api/v1/alertas/ALR-001/transiciones")
     for ruta in ("/tablero", "/reglas", "/api/v1/efectividad", "/api/v1/politica"):
         assert not puede(RolAgente.AGENTE, "GET", ruta)
     assert not puede(RolAgente.AGENTE, "PATCH", "/api/v1/politica")
 
     for metodo, ruta in (("GET", "/tablero"), ("PATCH", "/api/v1/reglas/REG-001"),
-                         ("PATCH", "/api/v1/politica"), ("POST", "/reglas/REG-001")):
+                         ("PATCH", "/api/v1/politica")):
         assert puede(RolAgente.SUPERVISOR, metodo, ruta)
 
     assert PERMISOS_POR_ROL[RolAgente.ADMINISTRADOR] >= PERMISOS_POR_ROL[RolAgente.SUPERVISOR]

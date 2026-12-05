@@ -10,7 +10,7 @@ distintas. Agruparlas deja al agente decidir una vez con todo el contexto.
   `pruebas/integracion/prueba_casos_destino_mongo.py`): `$match` por `estado` usa
   `idx_alertas_estado_puntaje_fecha`, asi que se leen solo las alertas abiertas y TODAS
   alimentan el grupo (`nReturned == totalDocsExamined`: ninguna se examina para
-  descartarla). Para un solo caso (el fragmento que pide el SSE) el `$match` por
+  descartarla). Para un solo caso (el que pide el SSE) el `$match` por
   `cuenta_destino` usa `idx_alertas_destino_estado`.
 - `agrupar_por_destino` es el mismo calculo en Python puro: lo usa el doble de prueba y
   la prueba `mongo` compara los dos caminos sobre los mismos datos.

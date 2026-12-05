@@ -117,7 +117,7 @@ async def prueba_un_token_expirado_o_alterado_da_401(http: AsyncClient) -> None:
 
 @pytest.mark.asyncio
 async def prueba_el_canal_sse_exige_sesion(http: AsyncClient) -> None:
-    respuesta = await http.get("/api/v1/alertas/flujo")
+    respuesta = await http.get("/api/v1/alertas/eventos")
 
     assert respuesta.status_code == 401
     assert respuesta.json()["error"]["codigo"] == "no_autenticado"
@@ -142,32 +142,6 @@ async def prueba_salud_es_publica(http: AsyncClient) -> None:
 
 
 @pytest.mark.asyncio
-async def prueba_la_pantalla_de_login_es_publica_y_trae_el_formulario(http: AsyncClient) -> None:
-    respuesta = await http.get("/login")
-
-    assert respuesta.status_code == 200
-    assert 'name="agente_id"' in respuesta.text and 'type="password"' in respuesta.text
-    assert "/salir" not in respuesta.text  # sin sesion no hay boton de salir
-
-
-@pytest.mark.asyncio
-async def prueba_el_login_del_portal_deja_la_cookie_y_vuelve_a_donde_iba(
-    http: AsyncClient,
-) -> None:
-    respuesta = await http.post(
-        "/login", data=_formulario(siguiente="/busqueda?q=1"), follow_redirects=False
-    )
-
-    assert respuesta.status_code == 303
-    assert respuesta.headers["location"] == "/busqueda?q=1"
-    cookie = respuesta.headers["set-cookie"].lower()
-    assert "centinela_sesion=" in cookie
-    assert "httponly" in cookie and "samesite=strict" in cookie
-    assert "secure" not in cookie  # por omision: el portal local corre por HTTP
-    assert (await http.get("/panel")).status_code == 200  # la cookie quedo en el cliente
-
-
-@pytest.mark.asyncio
 async def prueba_la_cookie_es_secure_cuando_se_configura(
     aplicacion: FastAPI, agentes: RepoAgentesFalso, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -176,46 +150,9 @@ async def prueba_la_cookie_es_secure_cuando_se_configura(
     async with LifespanManager(aplicacion) as gestionada, AsyncClient(
         transport=ASGITransport(app=gestionada.app), base_url="http://pruebas"
     ) as cliente:
-        respuesta = await cliente.post("/login", data=_formulario(), follow_redirects=False)
+        respuesta = await cliente.post("/api/v1/sesion", json=_formulario())
 
     assert "secure" in respuesta.headers["set-cookie"].lower()
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize(
-    "siguiente",
-    [
-        "//otro.sitio/x",
-        "https://otro.sitio",
-        "/\\otro.sitio",
-        "javascript:alert(1)",
-        "/login",
-        # El navegador quita TAB y saltos de linea: quedarian en //otro.sitio.
-        "/\t/otro.sitio",
-        "/\n/otro.sitio",
-        "/ /otro.sitio",
-        "/panel\\..\\//otro.sitio",
-    ],
-)
-async def prueba_siguiente_no_puede_sacar_al_usuario_del_portal(
-    http: AsyncClient, siguiente: str
-) -> None:
-    respuesta = await http.post(
-        "/login", data=_formulario(siguiente=siguiente), follow_redirects=False
-    )
-
-    assert respuesta.headers["location"] == "/panel"
-
-
-@pytest.mark.asyncio
-async def prueba_credenciales_malas_en_el_portal_muestran_el_mensaje_sin_cookie(
-    http: AsyncClient,
-) -> None:
-    respuesta = await http.post("/login", data=_formulario(contrasena="mala"))
-
-    assert respuesta.status_code == 401
-    assert MENSAJE in respuesta.text and "AGT-001" in respuesta.text
-    assert "set-cookie" not in respuesta.headers
 
 
 @pytest.mark.asyncio
@@ -229,14 +166,6 @@ async def prueba_sin_sesion_el_portal_manda_al_login_recordando_donde_iba(
 
 
 @pytest.mark.asyncio
-async def prueba_una_peticion_htmx_sin_sesion_pide_redirigir(http: AsyncClient) -> None:
-    respuesta = await http.get("/panel/cola", headers={"HX-Request": "true"})
-
-    assert respuesta.status_code == 401
-    assert respuesta.headers["hx-redirect"] == "/login"
-
-
-@pytest.mark.asyncio
 async def prueba_una_cookie_alterada_no_da_sesion(http: AsyncClient) -> None:
     valido, _ = tokens.emitir(CLAVE_DE_PRUEBAS.encode(), "AGT-001", "agente", minutos=5)
     http.cookies.set("centinela_sesion", valido[:-2] + "AA")
@@ -244,38 +173,6 @@ async def prueba_una_cookie_alterada_no_da_sesion(http: AsyncClient) -> None:
     respuesta = await http.get("/panel", follow_redirects=False)
 
     assert respuesta.status_code == 303
-
-
-@pytest.mark.asyncio
-async def prueba_salir_borra_la_cookie_y_cierra_el_acceso(http: AsyncClient) -> None:
-    await http.post("/login", data=_formulario())
-    assert (await http.get("/panel")).status_code == 200
-
-    salida = await http.post("/salir", follow_redirects=False)
-
-    assert salida.status_code == 303 and salida.headers["location"] == "/login"
-    assert (await http.get("/panel", follow_redirects=False)).status_code == 303
-
-
-@pytest.mark.asyncio
-async def prueba_la_navegacion_muestra_solo_lo_que_el_rol_puede_abrir(
-    http: AsyncClient,
-) -> None:
-    como_agente = (await http.get("/panel", headers=encabezados_de("agente"))).text
-    como_supervisor = (await http.get("/panel", headers=encabezados_de("supervisor"))).text
-
-    assert 'href="/busqueda"' in como_agente and 'href="/red-mulas"' in como_agente
-    assert 'href="/tablero"' not in como_agente and 'href="/reglas"' not in como_agente
-    assert 'href="/tablero"' in como_supervisor and 'href="/reglas"' in como_supervisor
-    assert "(agente)" in como_agente and "(supervisor)" in como_supervisor
-
-
-@pytest.mark.asyncio
-async def prueba_un_agente_en_el_tablero_ve_acceso_denegado_con_403(http: AsyncClient) -> None:
-    respuesta = await http.get("/tablero", headers=encabezados_de("agente"))
-
-    assert respuesta.status_code == 403
-    assert "Acceso denegado" in respuesta.text
 
 
 # ---------------------------------------------------------------------------

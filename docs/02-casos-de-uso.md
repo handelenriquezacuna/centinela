@@ -57,7 +57,7 @@ Todos los ejemplos usan la misma víctima, para que se lea como una sola histori
 2. Carga el perfil de comportamiento del cliente y las reglas activas.
 3. Evalúa cada regla; las que disparan aportan su peso al puntaje.
 4. Si el puntaje supera el umbral, crea un documento en `alertas` con el detalle de **qué reglas dispararon y por qué**.
-5. Emite el evento por WebSocket al panel.
+5. El panel recibe la alerta por SSE: el portal lee el change stream de `alertas`.
 
 **Excepciones**
 

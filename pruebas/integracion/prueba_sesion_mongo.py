@@ -48,7 +48,7 @@ async def http(ajustes: Ajustes, agentes_reales: Any) -> AsyncIterator[AsyncClie
     os.environ["CENTINELA_MONGO__BASE"] = ajustes.mongo.base
     obtener_ajustes.cache_clear()
     try:
-        async with LifespanManager(crear_aplicacion("htmx")) as gestionada, AsyncClient(
+        async with LifespanManager(crear_aplicacion()) as gestionada, AsyncClient(
             transport=ASGITransport(app=gestionada.app), base_url="http://pruebas"
         ) as cliente:
             yield cliente
@@ -160,15 +160,15 @@ async def prueba_un_agente_desactivado_no_inicia_sesion(
 
 
 @pytest.mark.asyncio
-async def prueba_el_login_del_portal_real_abre_el_panel_y_el_rol_limita(
+async def prueba_el_login_real_deja_la_cookie_y_el_rol_limita(
     http: AsyncClient,
 ) -> None:
     entrada = await http.post(
-        "/login", data={"agente_id": "AGT-001", "contrasena": CLAVE_BUENA}, follow_redirects=False
+        "/api/v1/sesion", json={"agente_id": "AGT-001", "contrasena": CLAVE_BUENA}
     )
-    assert entrada.status_code == 303
-    assert (await http.get("/panel")).status_code == 200
-    assert (await http.get("/tablero")).status_code == 403  # AGT-001 es agente
+    assert entrada.status_code == 200
+    assert (await http.get("/api/v1/alertas")).status_code == 200  # con la cookie
+    assert (await http.get("/api/v1/tablero")).status_code == 403  # AGT-001 es agente
 
 
 @pytest.mark.asyncio

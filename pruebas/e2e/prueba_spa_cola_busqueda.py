@@ -1,7 +1,7 @@
 """Recorridos de la SPA para el panel "Por alerta", los atajos, la busqueda y la sesion (T-65).
 
-Contra `servidor_e2e` (la SPA, interfaz por omision desde T-67), igual que `prueba_spa_panel.py`. Selectores
-por rol, etiqueta accesible o `data-*`, los mismos que usan las e2e HTMX.
+Contra `servidor_e2e` (la SPA), igual que `prueba_spa_panel.py`. Selectores
+por rol, etiqueta accesible o `data-*`.
 """
 
 from __future__ import annotations

@@ -1,7 +1,7 @@
 """Detalle de la alerta en la SPA (T-64): tomar y confirmar, con dialogo y con conflicto.
 
-Contra `servidor_e2e` (la SPA). Es el mismo recorrido de `prueba_detalle.py` (HTMX), con el dialogo
-accesible de la SPA en lugar del `confirm` del navegador.
+Contra `servidor_e2e` (la SPA). Con el dialogo
+accesible de la SPA para confirmar.
 """
 
 from __future__ import annotations

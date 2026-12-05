@@ -7,7 +7,7 @@ Sostiene:
 
 - el detalle de ALR-001 tras migrar muestra las 3 reglas con su explicacion, la suma 75 y
   el corte CRITICA, el perfil y la transaccion con hora de Costa Rica;
-- una transicion completa nueva -> en_revision -> escalada desde la pagina crea el caso
+- una transicion completa nueva -> en_revision -> escalada por la API crea el caso
   en la misma transaccion y el historial queda agregado, en orden.
 """
 
@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import asyncio
 import os
-import re
 import shutil
 import subprocess
 from collections.abc import AsyncIterator
@@ -121,7 +120,7 @@ async def http(ajustes: Ajustes, base_detalle: Any) -> AsyncIterator[AsyncClient
     os.environ["CENTINELA_MONGO__BASE"] = BASE_DETALLE
     obtener_ajustes.cache_clear()
     try:
-        async with LifespanManager(crear_aplicacion("htmx")) as gestionada, AsyncClient(
+        async with LifespanManager(crear_aplicacion()) as gestionada, AsyncClient(
             headers=encabezados_de(),
             transport=ASGITransport(app=gestionada.app), base_url="http://pruebas"
         ) as cliente_http:
@@ -133,52 +132,55 @@ async def http(ajustes: Ajustes, base_detalle: Any) -> AsyncIterator[AsyncClient
 
 @pytest.mark.asyncio
 async def prueba_detalle_de_alr_001_tras_migrar(http: AsyncClient) -> None:
-    respuesta = await http.get("/detalle/ALR-001")
+    respuesta = await http.get("/api/v1/alertas/ALR-001/detalle")
     assert respuesta.status_code == 200
-    html = respuesta.text
-    assert "aviso-v1" not in html
-    for codigo in ("R-01", "R-03", "R-05"):
-        assert codigo in html
-    assert re.search(r'id="suma-aportes">75<', html)
-    assert re.search(r'<tr class="corte-alcanzado">\s*<td>Crítica</td>', html)
-    assert "POL-001" in html
-    assert "₡280.000" in html and "María Rodríguez Vargas" in html
-    assert "24/09/2026 22:47" in html  # 04:47Z es 22:47 del dia anterior en Costa Rica
-    assert "₡25.000" in html and "07:00 - 19:00" in html
-    assert "AGT-001 (José Solís)" in html
-    assert re.findall(r"Acción: <strong>([^<]+)</strong>", html) == ["Confirmada"]
-    assert 'id="caso-creado"' not in html  # confirmada, no escalada
-    assert 'data-destino=' not in html  # terminal: sin botones
+    detalle = respuesta.json()
+    assert detalle["es_v2"] is True and detalle["aviso_v1"] is None
+    puntaje = detalle["puntaje"]
+    assert {f["codigo"] for f in puntaje["filas"]} >= {"R-01", "R-03", "R-05"}
+    assert puntaje["suma"] == 75
+    alcanzado = [c for c in puntaje["cortes"] if c["alcanzado"]]
+    assert [c["severidad"] for c in alcanzado] == ["CRITICA"]
+    assert detalle["politica"]["politica_id"] == "POL-001"
+    assert detalle["transaccion"]["monto_crc"] == 280_000
+    assert detalle["cliente"]["nombre"] == "María Rodríguez Vargas"
+    # 04:47Z; la SPA lo presenta como 22:47 del dia anterior en Costa Rica.
+    assert detalle["transaccion"]["fecha"].startswith("2026-09-25T04:47")
+    assert detalle["perfil"] is not None
+    assert detalle["nombres_agentes"]["AGT-001"] == "José Solís"
+    assert detalle["alerta"]["estado"] == "confirmada" and detalle["caso_id"] is None
+    assert detalle["acciones"] == []  # terminal: sin acciones
 
 
 @pytest.mark.asyncio
 async def prueba_nueva_en_revision_escalada_crea_el_caso(
     http: AsyncClient, base_detalle: Any
 ) -> None:
+    ruta = "/api/v1/alertas/ALR-002/transiciones"
     tomada = await http.post(
-        "/detalle/ALR-002/transicion",
-        content="destino=en_revision&estado_esperado=nueva",
+        ruta,
+        json={"destino": "en_revision", "estado_esperado": "nueva"},
         headers=encabezados_de("agente", "AGT-002"),
     )
     assert tomada.status_code == 200
-    assert 'data-destino="escalada"' in tomada.text
+    assert tomada.json()["alerta"]["estado"] == "en_revision"
 
-    # Otro agente no la resuelve: 409 visible, sin caso.
+    # Otro agente no la resuelve: 409, sin caso.
     ajeno = await http.post(
-        "/detalle/ALR-002/transicion",
-        content="destino=escalada&estado_esperado=en_revision",
+        ruta,
+        json={"destino": "escalada", "estado_esperado": "en_revision"},
         headers=encabezados_de("agente", "AGT-001"),
     )
     assert ajeno.status_code == 409 and "AGT-002" in ajeno.text
     assert await base_detalle["casos"].find_one({"_id": "CAS-002"}) is None
 
     escalada = await http.post(
-        "/detalle/ALR-002/transicion",
-        content="destino=escalada&nota=sospecha+de+mula&estado_esperado=en_revision",
+        ruta,
+        json={"destino": "escalada", "nota": "sospecha de mula", "estado_esperado": "en_revision"},
         headers=encabezados_de("agente", "AGT-002"),
     )
     assert escalada.status_code == 200
-    assert "CAS-002" in escalada.text
+    assert escalada.json()["caso_id"] == "CAS-002"
 
     caso = await base_detalle["casos"].find_one({"_id": "CAS-002"})
     assert caso is not None and caso["alertas"] == ["ALR-002"]
@@ -186,6 +188,7 @@ async def prueba_nueva_en_revision_escalada_crea_el_caso(
     assert alerta["estado"] == "escalada"
     assert [h["accion"] for h in alerta["historial"]] == ["nueva", "en_revision", "escalada"]
 
-    html = (await http.get("/detalle/ALR-002")).text
-    assert "CAS-002" in html and "sospecha de mula" in html
-    assert 'data-destino=' not in html
+    detalle = (await http.get("/api/v1/alertas/ALR-002/detalle")).json()
+    assert detalle["caso_id"] == "CAS-002"
+    assert detalle["alerta"]["historial"][-1]["nota"] == "sospecha de mula"
+    assert detalle["acciones"] == []
