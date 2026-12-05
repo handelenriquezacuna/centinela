@@ -19,7 +19,7 @@ dice cuál. Un contrato sin prueba es una intención.
 |---|---|---|
 | Dinero | `monto_crc`, entero de 64 bits, colones enteros. Nunca flotante. Campo `moneda: "CRC"` desde el día 1 | `prueba_modelos_dominio.py`, `prueba_validadores_mongo.py` |
 | Fechas | Siempre ISODate en UTC. El portal formatea a hora de Costa Rica al presentar. Única excepción: `indicadores_diarios.fecha`, texto `YYYY-MM-DD` | `prueba_modelos_dominio.py` |
-| Identificadores | Cadenas legibles del `scripts/practica1/CONTRATO-IDS.md` (`CLI-001`, `TXN-001`), nunca ObjectId | `prueba_modelos_dominio.py` |
+| Identificadores | Cadenas legibles con prefijo (`CLI-001`, `TXN-001`), nunca ObjectId; el patrón vive en `app/modelos/base.py` y en los validadores | `prueba_modelos_dominio.py` |
 | Versión de esquema | `esquema_version`, entero, en **todo** documento desde el primero | `prueba_modelos_dominio.py` |
 | Nombres | snake_case en español, un solo estilo. Prohibidos `id`, `type` y `class` como nombre de campo | `prueba_modelos_dominio.py` |
 | Estados de alerta | `nueva` → `en_revision` → `confirmada` / `descartada` / `escalada` | `prueba_maquina_estados.py` |
@@ -747,7 +747,7 @@ curl -X PATCH localhost:8000/api/v1/reglas/REG-001 \
 ## 7. Datos de demo
 
 `pruebas/dobles/datos_demo.py`. Pequeño, reproducible y **sin un solo dato inventado**:
-todo sale de `CONTRATO-IDS.md` y del caso de `docs/02-casos-de-uso.md` — María Rodríguez,
+todo sale del contrato de ids de la Práctica 1 (retirado del repo, queda en el historial de git) y del caso de `docs/02-casos-de-uso.md` — María Rodríguez,
 cuenta `8712-4455`, `TXN-001` de ₡280.000 a las 22:47 hacia la mula `6033-9001`,
 `ALR-001` con puntaje 75 resuelta por José Solís, la cadena `RSK-001..004`.
 
@@ -834,9 +834,8 @@ Anotadas para que nadie las resuelva dos veces, cada una en distinto sentido.
 
 | Divergencia | Estado |
 |---|---|
-| Los comentarios de ejemplo de `scripts/practica1/*.js` usan `monto` y `fecha`, sin `moneda` ni `esquema_version`, y montos como literal numérico (que mongosh guarda como `double`) | **Los contratos de este documento son los que valen.** Esos archivos quedaron como referencia interna: la Práctica 1 se entregó fuera del repo, así que no son el entregable calificado. Corregir los comentarios está pendiente de decisión, y no urge |
-| `scripts/practica1/CONTRATO-IDS.md` lista tres reglas (`REG-001..003`) | El catálogo real tiene seis: se agregaron `R-07`, `R-09` y `R-11`. La fuente viva es `scripts/semilla/03-catalogos.js` |
-| `perfiles_comportamiento.desviacion_crc` está en `CONTRATO-IDS.md` pero no en el validador | El modelo lo declara opcional y no lo escribe hasta que el validador lo acepte |
+| Los scaffolds de `scripts/practica1/` divergían de estos contratos (`monto` y `fecha`, sin `moneda` ni `esquema_version`, tres reglas) | **Resuelta**: se retiraron del repo; la Práctica 1 se entregó fuera de él. Los contratos de este documento y `scripts/semilla/` son la única fuente |
+| `perfiles_comportamiento.desviacion_crc` lo mencionaba el contrato de ids de la Práctica 1 pero no está en el validador | El modelo lo declara opcional y no lo escribe hasta que el validador lo acepte |
 | `casos.fecha_apertura`, `notificaciones.detalle_error`, `indicadores_diarios.calculado_en`, `reglas_deteccion.version` y `.parametros`: el modelo los declara, el validador todavía no | Opcionales en el modelo. Los campos opcionales no se escriben cuando son nulos, porque los validadores declaran `additionalProperties: false` y una clave nula sería una clave desconocida |
 | Hay **12 colecciones**, no las 13 de la sección 1.9 | **Resuelta en H-09**: `01-colecciones.js` (bloque 13) crea `deteccion_estado` con validador; guarda el token de D1 (clase `reanudacion`, escrito después de la alerta) y los eventos que agotaron reintentos (clase `descarte`). Quedan 13 |
 | La **reanudación del canal SSE contra Mongo real** no tiene prueba automática | El camino feliz se comprobó a mano contra el clúster de tres nodos: alerta insertada, evento con su token, HTML sin serializar. Lo que falta es provocar `ChangeStreamHistoryLost` de verdad, y eso pide un replica set con `oplogSize` diminuto, un ambiente aparte del suite. Hoy ese camino se cubre con un doble |

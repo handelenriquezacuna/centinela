@@ -1,6 +1,6 @@
 """Cierre y metricas: notificaciones, indicadores_diarios.
 
-Se corresponde con `scripts/practica1/d-cierre.js` (persona D).
+Bloque de la persona D en la Practica 1.
 """
 
 from __future__ import annotations

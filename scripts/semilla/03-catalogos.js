@@ -89,7 +89,7 @@ const CAMPOS_VALIDADOR = [
 //   activa       estado de la regla. false = apagada, el evaluador la ignora
 //   version      version de la regla; la alerta guarda con cual se evaluo (H-16)
 //
-// Las tres primeras son las ya documentadas en scripts/practica1/CONTRATO-IDS.md y en
+// Las tres primeras son las ya documentadas en el contrato de ids de la Practica 1 y en
 // el UC-02: se conservan codigo, descripcion y peso al pie de la letra, porque el caso
 // de TXN-001 depende de que sumen exactamente 75.
 // ------------------------------------------------------------
