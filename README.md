@@ -6,6 +6,8 @@
 
 **Estado para la entrega final (7 dic 2026).**
 
+https://handelenriquezacuna.github.io/centinela/
+
 - **Datos:** 13 colecciones con validador `$jsonSchema` (11 de dominio y 2 de operación),
   3 vistas, índices verificados con `explain`, migraciones de esquema reejecutables y
   generador sintético. Replica set `rsfraude` de 3 nodos con autenticación por keyFile,
