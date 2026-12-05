@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Centinela · Monitoreo de fraude SINPE Móvil con MongoDB</title>
+<meta name="description" content="Centinela: detección de fraude por vishing en transferencias SINPE Móvil, en tiempo real, sobre un replica set de MongoDB. Proyecto final SC-609, Universidad Fidélitas.">
+<style>
+:root{
+  --bg:#F7F5F0;--surface:#FFFFFF;--panel:#EDEAE3;--ink:#1D2321;--ink-2:#46504C;--ink-3:#6B7570;
+  --line:#D9D4C9;--accent:#1F6F5C;--accent-soft:#D6E7E1;--media:#C9A227;--alta:#E0A048;--critica:#B4413A;
+  --cod:#1E2422;--codtx:#E6EDE9;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#141817;--surface:#1B201E;--panel:#232A27;--ink:#E8ECE9;--ink-2:#BAC3BE;--ink-3:#8E9893;
+  --line:#333B37;--accent:#5FB89E;--accent-soft:#21362F;--cod:#0F1312;--codtx:#DCE5E0}
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--accent)}
+.ancho{max-width:1120px;margin-inline:auto;padding-inline:max(4vw,16px)}
+header.portada{padding:56px 0 36px;border-bottom:1px solid var(--line)}
+.eyebrow{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);margin:0}
+h1{font-size:clamp(38px,6vw,64px);line-height:1.05;margin:10px 0 14px;letter-spacing:-.02em}
+h2{font-size:clamp(26px,3.4vw,36px);line-height:1.15;margin:0 0 10px;letter-spacing:-.01em}
+h3{font-size:19px;margin:22px 0 6px}
+.lede{font-size:clamp(18px,2.1vw,21px);color:var(--ink-2);max-width:780px;margin:0}
+nav.indice{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav.indice .ancho{display:flex;gap:4px;flex-wrap:wrap}
+nav.indice a{padding:11px 12px;font-size:14.5px;font-weight:600;color:var(--ink-2);text-decoration:none;border-bottom:3px solid transparent}
+nav.indice a:hover{color:var(--ink);border-bottom-color:var(--accent)}
+section{padding:52px 0;border-bottom:1px solid var(--line)}
+.sub{color:var(--ink-2);max-width:780px;margin:0 0 22px}
+.cifras{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:28px}
+.cifra{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.cifra b{display:block;font-size:30px;line-height:1.1;font-variant-numeric:tabular-nums}
+.cifra span{font-size:14px;color:var(--ink-2)}
+.diagrama{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;overflow-x:auto}
+.diagrama svg{display:block;min-width:820px;width:100%;height:auto}
+.diagrama .caja{fill:var(--panel);stroke:var(--line);stroke-width:1.5}
+.diagrama .fuerte{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5}
+.diagrama text{fill:var(--ink);font:600 14px system-ui,sans-serif}
+.diagrama .t2{fill:var(--ink-2);font:400 12.5px system-ui,sans-serif}
+.diagrama .flecha{stroke:var(--ink-3);stroke-width:1.6;fill:none}
+.diagrama .etq{fill:var(--accent);font:600 12px system-ui,sans-serif}
+.pasos{counter-reset:p;list-style:none;padding:0;margin:20px 0 0;display:grid;gap:10px}
+.pasos li{counter-increment:p;display:grid;grid-template-columns:40px 1fr;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.pasos li::before{content:counter(p);font-weight:700;font-size:22px;color:var(--accent);line-height:1.2}
+.tabla{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+th{background:var(--panel);font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-2);border-top:0}
+td.num{font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap}
+code{font:13.5px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--panel);padding:1px 5px;border-radius:4px}
+pre{font:13.5px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--cod);color:var(--codtx);padding:14px 16px;border-radius:10px;overflow-x:auto}
+.dos{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px}
+@media (max-width:820px){.dos{grid-template-columns:1fr}}
+.calc{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px}
+.calc label{display:flex;gap:10px;align-items:center;padding:7px 0;border-top:1px solid var(--line);cursor:pointer}
+.calc label:first-of-type{border-top:0}
+.calc input{width:19px;height:19px;accent-color:var(--accent)}
+.calc .peso{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:700}
+.barra{position:relative;height:34px;border-radius:8px;overflow:hidden;display:flex;margin:14px 0 6px;border:1px solid var(--line)}
+.barra div{height:100%}
+.marca{position:absolute;top:-4px;bottom:-4px;width:3px;background:var(--ink);transition:left .25s}
+.resultado{font-size:20px;font-weight:700}
+.sev{display:inline-block;padding:2px 10px;border-radius:999px;font-size:14px;font-weight:700;color:#fff}
+.sev.MEDIA{background:var(--media);color:#1D2321}.sev.ALTA{background:var(--alta);color:#1D2321}.sev.CRITICA{background:var(--critica)}.sev.NINGUNA{background:var(--ink-3)}
+.roles{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.rol{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.rol h3{margin-top:0}
+.rol ul{margin:6px 0 0;padding-left:18px}
+.rol li{margin:4px 0}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:14px}
+.chip b{color:var(--accent)}
+.carta{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:clamp(20px,4vw,44px);max-width:820px}
+.carta p{margin:0 0 14px}
+.pendiente{border:2px dashed var(--alta);border-radius:8px;padding:10px 14px;color:var(--ink-2);font-style:italic}
+footer{padding:28px 0 48px;color:var(--ink-3);font-size:14px}
+</style>
+</head>
+<body>
+
+<header class="portada"><div class="ancho">
+  <p class="eyebrow">SC-609 Base de Datos NoSQL · Universidad Fidélitas · Alternativa A</p>
+  <h1>Centinela</h1>
+  <p class="lede">Monitoreo de transferencias SINPE Móvil en tiempo real. En una estafa de vishing la víctima <strong>autoriza</strong> la transferencia: no hay un acceso indebido que bloquear, solo un movimiento que no se parece a lo que esa persona hace normalmente, y unos pocos minutos para actuar.</p>
+  <div class="cifras">
+    <div class="cifra"><b>13</b><span>colecciones con validador <code>$jsonSchema</code></span></div>
+    <div class="cifra"><b>6</b><span>reglas que viven en la base, no en el código</span></div>
+    <div class="cifra"><b>3</b><span>disparadores sobre change streams</span></div>
+    <div class="cifra"><b>3</b><span>nodos en el replica set <code>rsfraude</code></span></div>
+    <div class="cifra"><b>~6.300</b><span>transacciones evaluadas por segundo</span></div>
+    <div class="cifra"><b>2.367</b><span>pruebas automáticas en cada cambio</span></div>
+  </div>
+</div></header>
+
+<nav class="indice" aria-label="Secciones"><div class="ancho">
+  <a href="#arquitectura">Arquitectura</a>
+  <a href="#pesos">Cómo funcionan los pesos</a>
+  <a href="#funcionalidades">Funcionalidades</a>
+  <a href="#mongodb">MongoDB en el proyecto</a>
+  <a href="#calidad">Calidad</a>
+  <a href="#ejecutar">Ejecutarlo</a>
+  <a href="#carta">Carta de presentación</a>
+</div></nav>
+
+<main>
+
+<section id="arquitectura"><div class="ancho">
+  <p class="eyebrow">1 · Arquitectura</p>
+  <h2>Dos servidores, un replica set y tres disparadores</h2>
+  <p class="sub">Todo corre en Docker con un solo comando. <strong>web</strong> es nginx: sirve el portal (una SPA en React) y reenvía la API al mismo origen. <strong>api</strong> es un único proceso FastAPI que atiende las peticiones y, en el mismo proceso, corre los tres disparadores que reaccionan a la base. Los datos viven en un replica set de tres nodos, porque los change streams y las transacciones multi-documento no existen en un mongod suelto.</p>
+
+  <div class="diagrama" role="img" aria-label="Diagrama: el navegador habla con nginx, que reenvía a la API FastAPI; la API escribe y lee del replica set de tres nodos; D1, D2 y D3 escuchan change streams; D2 envía correo a Mailpit y SMS al cliente.">
+  <svg viewBox="0 0 1000 430" xmlns="http://www.w3.org/2000/svg">
+    <defs><marker id="pt" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor" style="color:var(--ink-3)"/></marker></defs>
+    <rect class="caja" x="20" y="40" width="170" height="110" rx="10"/>
+    <text x="36" y="68">Navegador</text>
+    <text class="t2" x="36" y="90">agente, supervisor</text>
+    <text class="t2" x="36" y="108">y administrador</text>
+    <text class="t2" x="36" y="132">cliente: enlace del SMS</text>
+
+    <rect class="fuerte" x="250" y="40" width="190" height="110" rx="10"/>
+    <text x="266" y="68">web · nginx</text>
+    <text class="t2" x="266" y="90">sirve la SPA React</text>
+    <text class="t2" x="266" y="108">reenvía /api, /estado, /salud</text>
+    <text class="t2" x="266" y="126">SSE sin buffer</text>
+
+    <rect class="fuerte" x="500" y="20" width="250" height="250" rx="10"/>
+    <text x="516" y="48">api · FastAPI (un proceso)</text>
+    <rect class="caja" x="516" y="62" width="218" height="40" rx="7"/><text class="t2" x="530" y="87">API REST + canal SSE de alertas</text>
+    <rect class="caja" x="516" y="110" width="218" height="40" rx="7"/><text class="t2" x="530" y="135">D1 · detección por lotes</text>
+    <rect class="caja" x="516" y="158" width="218" height="40" rx="7"/><text class="t2" x="530" y="183">D2 · correo al equipo y SMS al cliente</text>
+    <rect class="caja" x="516" y="206" width="218" height="48" rx="7"/><text class="t2" x="530" y="226">D3 · indicadores con $merge</text><text class="t2" x="530" y="244">y rasgos de grafo para R-11</text>
+
+    <rect class="caja" x="500" y="320" width="250" height="90" rx="10"/>
+    <text x="516" y="346">Replica set rsfraude</text>
+    <text class="t2" x="516" y="368">3 nodos · keyFile · w: majority</text>
+    <text class="t2" x="516" y="388">13 colecciones · 3 vistas</text>
+
+    <rect class="caja" x="810" y="150" width="170" height="70" rx="10"/>
+    <text x="826" y="178">Mailpit</text>
+    <text class="t2" x="826" y="200">SMTP de pruebas</text>
+    <rect class="caja" x="810" y="250" width="170" height="70" rx="10"/>
+    <text x="826" y="278">Teléfono del cliente</text>
+    <text class="t2" x="826" y="300">SMS simulado</text>
+
+    <path class="flecha" d="M190,95 L246,95" marker-end="url(#pt)"/>
+    <path class="flecha" d="M440,95 L496,95" marker-end="url(#pt)"/>
+    <path class="flecha" d="M625,270 L625,316" marker-end="url(#pt)"/>
+    <path class="flecha" d="M660,316 L660,274" marker-end="url(#pt)"/>
+    <text class="etq" x="672" y="300">change streams</text>
+    <path class="flecha" d="M750,178 L806,185" marker-end="url(#pt)"/>
+    <path class="flecha" d="M750,185 L806,280" marker-end="url(#pt)"/>
+    <text class="etq" x="250" y="185">El portal se actualiza solo por SSE:</text>
+    <text class="t2" x="250" y="205">la API lee el change stream de alertas</text>
+    <text class="t2" x="250" y="223">y empuja cada alerta nueva al panel.</text>
+  </svg>
+  </div>
+
+  <h3>El viaje de una transferencia</h3>
+  <ol class="pasos">
+    <li><div><strong>Entra a la base.</strong> Una transferencia se inserta en <code>transacciones</code>, desde el generador, desde la carga masiva o a mano en mongosh. El validador rechaza montos con decimales, campos de más o fechas que no son fecha.</div></li>
+    <li><div><strong>D1 la ve.</strong> El change stream de <code>transacciones</code> la entrega a D1, que trae el perfil del cliente y las reglas activas desde la base y calcula el puntaje.</div></li>
+    <li><div><strong>Nace la alerta, una sola vez.</strong> Si el puntaje llega al umbral se escribe en <code>alertas</code> con el detalle de cada regla que disparó. El índice único sobre <code>transaccion_id</code> impide que una transacción produzca dos alertas, aunque se reprocese.</div></li>
+    <li><div><strong>El panel la muestra.</strong> El canal SSE lee el change stream de <code>alertas</code> y la alerta aparece en el panel del agente sin recargar.</div></li>
+    <li><div><strong>D2 avisa.</strong> Si es CRITICA, sale un correo a la guardia y un SMS al cliente con un enlace de un solo uso: "¿Fuiste tú?". Si el cliente responde "No fui yo", la alerta sube al primer lugar de la cola.</div></li>
+    <li><div><strong>Un agente decide.</strong> La alerta recorre una máquina de estados (<code>nueva</code>, <code>en_revision</code>, y luego <code>confirmada</code>, <code>descartada</code> o <code>escalada</code>) y cada paso queda en su historial y en la bitácora de auditoría.</div></li>
+    <li><div><strong>D3 resume.</strong> Cada pocos segundos materializa los indicadores del día con <code>$merge</code> y los rasgos de red de las cuentas destino, que alimentan la regla R-11.</div></li>
+  </ol>
+  <p style="margin-top:18px">La evolución por etapas, como lienzo interactivo: <a href="arquitectura/">arquitectura por etapas</a>.</p>
+</div></section>
+
+<section id="pesos"><div class="ancho">
+  <p class="eyebrow">2 · Cómo funcionan los pesos</p>
+  <h2>Cada regla aporta puntos; la política decide qué se vuelve alerta</h2>
+  <p class="sub">Las reglas y la política viven en MongoDB (<code>reglas_deteccion</code> y <code>politica_deteccion</code>). Un supervisor las cambia desde el portal y el motor las toma en la transacción siguiente, sin reiniciar ni desplegar. Cada cambio guarda la versión anterior, y cada alerta guarda con qué versión fue evaluada.</p>
+
+  <div class="tabla"><table>
+    <thead><tr><th>Regla</th><th>Qué detecta</th><th>Umbral</th><th>Peso</th></tr></thead>
+    <tbody>
+      <tr><td><strong>R-01</strong> monto</td><td>Monto muy superior al promedio del cliente, según su perfil de comportamiento</td><td>8 veces el promedio</td><td class="num">35</td></tr>
+      <tr><td><strong>R-03</strong> destino</td><td>Destino que el cliente nunca ha usado en los últimos 90 días</td><td>0 envíos previos</td><td class="num">25</td></tr>
+      <tr><td><strong>R-05</strong> horario</td><td>Transferencia fuera del horario habitual del cliente (en hora de Costa Rica)</td><td>más de 120 minutos fuera</td><td class="num">15</td></tr>
+      <tr><td><strong>R-07</strong> lista de riesgo</td><td>El destino está en una lista de riesgo vigente: una mula ya señalada</td><td>1 coincidencia</td><td class="num">40</td></tr>
+      <tr><td><strong>R-09</strong> velocidad</td><td>Ráfaga de transferencias del mismo origen: el patrón de fragmentación</td><td>3 en 30 min y 300.000 CRC acumulados</td><td class="num">30</td></tr>
+      <tr><td><strong>R-11</strong> red de mulas</td><td>El destino reenvía casi todo lo que recibe en pocos minutos</td><td>80 % reenviado en 15 min</td><td class="num">20</td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="dos" style="margin-top:26px">
+    <div>
+      <h3 style="margin-top:0">La política</h3>
+      <ul>
+        <li><strong>Puntaje</strong> = suma de los pesos de las reglas que dispararon, con tope en 100.</li>
+        <li><strong>Umbral de alerta: 35.</strong> Por debajo no se crea alerta; la transacción queda para la búsqueda forense.</li>
+        <li><strong>Severidad:</strong> <span class="sev MEDIA">MEDIA</span> 35 a 54, <span class="sev ALTA">ALTA</span> 55 a 69, <span class="sev CRITICA">CRITICA</span> 70 a 100.</li>
+        <li>Solo R-07 (40) y R-01 (35) abren alerta por sí solas. Las demás necesitan coincidir con otra señal: es la defensa más barata contra los falsos positivos.</li>
+        <li>CRITICA empieza en 70 y no en 75 a propósito: el caso de referencia suma 75 y cae holgado dentro, no en el borde.</li>
+      </ul>
+      <h3>El caso de referencia</h3>
+      <p>María transfiere ₡280.000 a las 22:47 a un número que nunca había usado: R-01 (16,6 veces su promedio, 35) + R-03 (25) + R-05 (227 minutos fuera de su horario, 15) = <strong>75</strong>, <span class="sev CRITICA">CRITICA</span>.</p>
+      <h3>Calibración</h3>
+      <p>Los umbrales se ajustaron contra la etiqueta oculta del generador, con semillas de calibración y de validación separadas. Fuera de muestra, el F1 medio pasó de 74,4 % a 89,1 % y la exhaustividad de 93,8 % a 97,1 %, sin ningún conjunto por debajo de 91,7 %. El detalle está en <a href="https://github.com/handelenriquezacuna/centinela/blob/main/docs/08-calibracion.md">08 · Calibración</a>.</p>
+    </div>
+    <div class="calc" id="calc">
+      <h3 style="margin-top:0">Pruébalo: marca las reglas que dispararon</h3>
+      <div id="reglas"></div>
+      <div class="barra" aria-hidden="true">
+        <div style="width:35%;background:var(--panel)"></div>
+        <div style="width:20%;background:var(--media)"></div>
+        <div style="width:15%;background:var(--alta)"></div>
+        <div style="width:30%;background:var(--critica)"></div>
+        <span class="marca" id="marca" style="left:0"></span>
+      </div>
+      <p class="resultado" aria-live="polite"><span id="puntaje">0</span> puntos · <span id="sev" class="sev NINGUNA">sin alerta</span></p>
+      <p style="font-size:14px;color:var(--ink-2);margin:0">Ejemplos: R-01 + R-03 + R-05 es el caso de María (75). R-07 + R-01 es la demo en vivo desde mongosh, una transferencia de día hacia una mula ya señalada (75). R-03 + R-05 solas suman 40: <span class="sev MEDIA">MEDIA</span>.</p>
+    </div>
+  </div>
+</div></section>
+
+<section id="funcionalidades"><div class="ancho">
+  <p class="eyebrow">3 · Funcionalidades</p>
+  <h2>Un portal, tres roles, y el cliente en el ciclo</h2>
+  <p class="sub">El menú, las pantallas y la API cambian según el rol. El permiso se valida en el servidor: escribir la dirección de una pantalla ajena responde 403.</p>
+  <div class="roles">
+    <div class="rol"><h3>Agente</h3><ul>
+      <li><strong>Panel en vivo</strong> por alerta o por cuenta destino, ordenado por prioridad; atajos de teclado y acciones en lote.</li>
+      <li><strong>Detalle</strong> con barra de decisión: tomar, confirmar fraude, descartar o escalar, con sugerencia y confirmación antes de cerrar.</li>
+      <li><strong>Búsqueda forense</strong> por fechas, cuenta y monto, con el plan de ejecución visible y exportación a CSV.</li>
+      <li><strong>Red de mulas</strong>: diagrama Sankey del camino del dinero (<code>$graphLookup</code>) y marcar una cuenta como mula.</li>
+    </ul></div>
+    <div class="rol"><h3>Supervisor</h3><ul>
+      <li>Todo lo del agente, más:</li>
+      <li><strong>Tablero</strong> del turno con los indicadores materializados.</li>
+      <li><strong>Reglas y política</strong>: cambiar pesos y umbrales, simular el efecto sobre una transacción antes de guardar, y versionado.</li>
+      <li><strong>Listas de riesgo</strong>: aprobar propuestas de mulas y dar de baja entradas.</li>
+      <li><strong>Notificaciones</strong>: correos y SMS enviados, con el simulador de teléfono.</li>
+    </ul></div>
+    <div class="rol"><h3>Administrador</h3><ul>
+      <li>Todo lo anterior, más:</li>
+      <li><strong>Salud del sistema</strong>: replica set, primario, estado y rezago de D1, D2 y D3.</li>
+      <li><strong>Respaldos</strong>: crear y verificar respaldos desde el portal (mongodump y restauración de prueba en una base temporal).</li>
+      <li><strong>Usuarios del portal</strong> y bloqueos de inicio de sesión.</li>
+      <li><strong>Bitácora de auditoría</strong>: una sola línea de tiempo con <code>$unionWith</code>, filtrable y exportable.</li>
+    </ul></div>
+    <div class="rol"><h3>Cliente</h3><ul>
+      <li>Recibe un SMS cuando una transferencia suya es CRITICA: "¿Fuiste tú?".</li>
+      <li>El enlace es de un solo uso, vence en 15 minutos y la base guarda solo su huella sha256.</li>
+      <li>"No fui yo" sube la alerta al tope de la cola; luego el cliente ve en vivo cuando un agente toma su caso y cómo se resuelve.</li>
+    </ul></div>
+  </div>
+  <h3>Seguridad del portal</h3>
+  <p>Contraseñas con hash, sesión firmada con vencimiento y aviso antes de que expire, bloqueo tras 5 intentos fallidos, límite por IP y el mismo mensaje para cualquier error de credenciales. En la base: autenticación por keyFile, usuarios de MongoDB con roles distintos para la aplicación, el analista, el administrador, las pruebas y los respaldos, y puertos expuestos solo en 127.0.0.1.</p>
+</div></section>
+
+<section id="mongodb"><div class="ancho">
+  <p class="eyebrow">4 · MongoDB en el proyecto</p>
+  <h2>Qué capacidad se usa, y para qué</h2>
+  <div class="tabla"><table>
+    <thead><tr><th>Capacidad</th><th>Dónde trabaja en Centinela</th></tr></thead>
+    <tbody>
+      <tr><td>Validadores <code>$jsonSchema</code></td><td>Las 13 colecciones, con <code>additionalProperties: false</code>; dinero como entero de 64 bits</td></tr>
+      <tr><td>Documentos embebidos y referencias</td><td>Reglas disparadas e historial dentro de la alerta; cliente, cuenta y transacción por referencia</td></tr>
+      <tr><td>Índices y <code>explain</code></td><td>La cola del panel y la búsqueda sin COLLSCAN; índice único de idempotencia; índice parcial para "No fui yo"</td></tr>
+      <tr><td>Change streams</td><td>D1, D2, D3 y el canal SSE, con reanudación por token</td></tr>
+      <tr><td>Replica set y write concern</td><td>3 nodos, <code>w: majority</code> y <code>readConcern: majority</code></td></tr>
+      <tr><td>Transacciones multi-documento</td><td>Escalar una alerta (crea el caso y mueve la alerta, o ninguna de las dos) y la respuesta del cliente (notificación y alerta a la vez)</td></tr>
+      <tr><td>Agregación</td><td><code>$group</code> del tablero, <code>$graphLookup</code> de la red de mulas, <code>$merge</code> de indicadores y perfiles, <code>$unionWith</code> de la bitácora</td></tr>
+      <tr><td>Vistas</td><td>Alertas abiertas, cuentas en riesgo y resumen por regla</td></tr>
+      <tr><td>Map-reduce</td><td>Script comparativo frente a la agregación equivalente</td></tr>
+      <tr><td>Procedimientos en mongosh</td><td><code>scripts/procedimientos/</code> 01 a 06</td></tr>
+      <tr><td>Migraciones de esquema</td><td><code>esquema_version</code> en todo documento y migraciones reejecutables</td></tr>
+      <tr><td>Usuarios, roles y respaldos</td><td>Cinco usuarios con privilegios mínimos; mongodump verificado desde el portal</td></tr>
+    </tbody>
+  </table></div>
+</div></section>
+
+<section id="calidad"><div class="ancho">
+  <p class="eyebrow">5 · Calidad</p>
+  <h2>Nada entra sin pasar las compuertas</h2>
+  <p class="sub">Cada cambio llega por pull request hacia <code>dev</code> y la integración continua corre todas las compuertas. Una prueba saltada cuenta como falla.</p>
+  <div class="chips">
+    <span class="chip"><b>1.728</b> unitarias, de contrato y de arquitectura</span>
+    <span class="chip"><b>288</b> de integración con MongoDB real</span>
+    <span class="chip"><b>86</b> de extremo a extremo con navegador</span>
+    <span class="chip"><b>265</b> de componentes del portal</span>
+    <span class="chip">ruff, eslint y TypeScript</span>
+    <span class="chip">auditoría de dependencias</span>
+    <span class="chip">construcción de las imágenes Docker</span>
+  </div>
+  <p style="margin-top:16px">Las reglas de arquitectura también son pruebas: el motor no importa nada del portal, ninguna consulta a MongoDB vive fuera de los repositorios y hay un solo cliente de MongoDB por proceso.</p>
+</div></section>
+
+<section id="ejecutar"><div class="ancho">
+  <p class="eyebrow">6 · Ejecutarlo</p>
+  <h2>De cero al portal</h2>
+  <p class="sub">Hace falta Docker Desktop y <a href="https://docs.astral.sh/uv/">uv</a>. Igual en macOS y Windows.</p>
+<pre>git clone https://github.com/handelenriquezacuna/centinela.git
+cd centinela
+python tareas.py instalar
+python tareas.py arriba --con-app
+python tareas.py datos-demo
+python tareas.py usuarios --agente AGT-001 --rol supervisor</pre>
+  <p>Luego <code>http://127.0.0.1:8000</code>. El código y la documentación completa están en el <a href="https://github.com/handelenriquezacuna/centinela">repositorio</a>.</p>
+</div></section>
+
+<section id="carta"><div class="ancho">
+  <p class="eyebrow">7 · Carta de presentación</p>
+  <h2>Carta de presentación</h2>
+  <div class="carta">
+    <p>San José, <span class="pendiente">[fecha de entrega]</span></p>
+    <p><span class="pendiente">[nombre del profesor o profesora]</span><br>SC-609 Base de Datos NoSQL<br>Universidad Fidélitas</p>
+    <p><strong>Asunto:</strong> entrega final del proyecto Centinela, Alternativa A</p>
+    <p class="pendiente">[Párrafo 1, a escribir por el equipo: saludo y qué se entrega.]</p>
+    <p class="pendiente">[Párrafo 2, a escribir por el equipo: el problema del vishing en SINPE Móvil y por qué lo eligieron.]</p>
+    <p class="pendiente">[Párrafo 3, a escribir por el equipo: lo que construyeron y lo que destacan. Datos de apoyo: replica set de 3 nodos; 13 colecciones con validador; 6 reglas configurables en la base; 3 disparadores sobre change streams; ~6.300 transacciones por segundo; aviso al cliente por SMS; 2.367 pruebas automáticas.]</p>
+    <p class="pendiente">[Párrafo 4, a escribir por el equipo: cómo se reparte el trabajo y cierre.]</p>
+    <p>Entregables: repositorio <a href="https://github.com/handelenriquezacuna/centinela">github.com/handelenriquezacuna/centinela</a> (rama <code>main</code>, etiqueta <code>entrega-final</code>), documento en formato IEEE y esta página.</p>
+    <p>Atentamente,</p>
+    <p>Gómez Moreno Stef Jonas<br>Mora Salazar Fabricio<br>Murillo Lanuza Luis Carlos<br>Enríquez Acuña Handel Simón</p>
+  </div>
+</div></section>
+
+</main>
+
+<footer><div class="ancho">Centinela · SC-609 Base de Datos NoSQL · Universidad Fidélitas · Entrega final y defensa: 7 de diciembre de 2026</div></footer>
+
+<script>
+const REGLAS = [
+  ["R-01", "Monto muy superior al promedio", 35],
+  ["R-03", "Destino nunca usado", 25],
+  ["R-05", "Fuera del horario habitual", 15],
+  ["R-07", "Destino en lista de riesgo", 40],
+  ["R-09", "Ráfaga del mismo origen", 30],
+  ["R-11", "Destino que reenvía casi todo", 20]
+];
+const CORTES = [["MEDIA", 35, 54], ["ALTA", 55, 69], ["CRITICA", 70, 100]];
+const caja = document.getElementById("reglas");
+caja.innerHTML = REGLAS.map(([c, n, p], i) =>
+  `<label><input type="checkbox" data-peso="${p}" ${i < 3 ? "checked" : ""}> <span><strong>${c}</strong> ${n}</span><span class="peso">+${p}</span></label>`
+).join("");
+function calcular() {
+  const suma = [...caja.querySelectorAll("input:checked")].reduce((t, e) => t + Number(e.dataset.peso), 0);
+  const puntaje = Math.min(suma, 100);
+  const tramo = CORTES.find(([, min, max]) => puntaje >= min && puntaje <= max);
+  document.getElementById("puntaje").textContent = suma > 100 ? `${puntaje} (suma ${suma}, tope 100)` : puntaje;
+  const sev = document.getElementById("sev");
+  sev.className = "sev " + (tramo ? tramo[0] : "NINGUNA");
+  sev.textContent = tramo ? tramo[0] : "sin alerta (menos de 35)";
+  document.getElementById("marca").style.left = `calc(${puntaje}% - 1px)`;
+}
+caja.addEventListener("change", calcular);
+calcular();
+</script>
+</body>
+</html>
