@@ -1,6 +1,6 @@
 """Identidad y comportamiento: clientes, cuentas, perfiles_comportamiento.
 
-Se corresponde con `scripts/practica1/a-identidad.js` (persona A).
+Bloque de la persona A en la Practica 1.
 
 Nota de nombres: donde el scaffold de la Practica 1 dice `promedio`, `maximo` y
 `desviacion`, aca dicen `promedio_crc`, `maximo_crc` y `desviacion_crc`, porque la
@@ -89,7 +89,7 @@ class PerfilComportamiento(DocumentoBase):
     promedio_crc: MontoCRC
     maximo_crc: MontoCRC
     # Opcional porque el validador de `perfiles_comportamiento` todavia no la declara
-    # (CONTRATO-IDS.md si la menciona). La calcula el pipeline de H-21; hasta que el
+    # (el contrato de ids de la Practica 1 si la mencionaba). La calcula el pipeline de H-21; hasta que el
     # validador la acepte, no se escribe.
     desviacion_crc: MontoCRC | None = None
     num_transferencias: int = Field(ge=0)

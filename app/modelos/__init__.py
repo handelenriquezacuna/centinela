@@ -1,12 +1,11 @@
 """Los 11 modelos de dominio de Centinela y el mapa nombre de coleccion -> modelo.
 
-Los archivos estan agrupados igual que los scripts de la Practica 1, para que cada
-persona encuentre sus modelos donde tiene su script:
+Los archivos estan agrupados igual que los bloques de la Practica 1 (persona A a D):
 
-    identidad.py     <- scripts/practica1/a-identidad.js
-    transaccional.py <- scripts/practica1/b-transaccional.js
-    alertas.py       <- scripts/practica1/c-alertas.js
-    cierre.py        <- scripts/practica1/d-cierre.js
+    identidad.py     clientes, cuentas, perfiles_comportamiento
+    transaccional.py transacciones, reglas_deteccion, listas_riesgo
+    alertas.py       agentes, alertas, casos
+    cierre.py        notificaciones, indicadores_diarios
 
 Las 13 colecciones del sistema son estas 11 de dominio mas dos de operacion que
 todavia no existen y que NO se modelan aqui: `politica_deteccion` (los cortes de

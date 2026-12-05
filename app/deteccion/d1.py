@@ -128,7 +128,7 @@ def alerta_id_para(transaccion_id: str) -> str:
 
     Derivado y no secuencial a proposito: es idempotente (reprocesar la misma
     transaccion produce el mismo `_id`, que tambien choca), no necesita un contador
-    con su escritura extra y su carrera, y coincide con `CONTRATO-IDS.md`, donde
+    con su escritura extra y su carrera, y coincide con los datos de demo, donde
     ALR-001 es la alerta de TXN-001.
     """
     if not transaccion_id.startswith(PREFIJO_TRANSACCION):

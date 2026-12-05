@@ -1,8 +1,8 @@
 """Conjunto de demo: pequeno, reproducible y sin un solo dato inventado.
 
-Todo lo que hay aqui sale de `scripts/practica1/CONTRATO-IDS.md` y del caso ya
-documentado en `docs/02-casos-de-uso.md`: Maria Rodriguez, cuenta 8712-4455, TXN-001
-de 280.000 colones a las 22:47 hacia la mula 6033-9001, alerta ALR-001 con puntaje 75
+Todo lo que hay aqui sale del contrato de ids de la Practica 1 (retirado; queda en
+el historial de git) y del caso ya documentado en `docs/02-casos-de-uso.md`: Maria
+Rodriguez, cuenta 8712-4455, TXN-001 de 280.000 colones a las 22:47 hacia la mula 6033-9001, alerta ALR-001 con puntaje 75
 resuelta por el agente Jose Solis, y la cadena de mulas RSK-001..004 de UC-04.
 
 Reproducible sin semilla aleatoria: son literales. Dos corridas de

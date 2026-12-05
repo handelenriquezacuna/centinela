@@ -8,7 +8,7 @@ Las cinco reglas que este modulo hace cumplir:
 1. Dinero: `MontoCRC`, entero de 64 bits, colones enteros, nunca flotante.
 2. Fechas: `MarcaTiempoUTC`, siempre con zona y siempre normalizada a UTC.
    Unica excepcion `FechaDia` (texto YYYY-MM-DD), para indicadores_diarios.fecha.
-3. Identificadores: cadenas legibles del CONTRATO-IDS.md, nunca ObjectId.
+3. Identificadores: cadenas legibles con prefijo (CLI-001, TXN-001), nunca ObjectId.
 4. `esquema_version` entero en todo documento.
 5. snake_case en espanol; prohibidos `id`, `type` y `class` como nombre de campo.
 """
@@ -114,7 +114,7 @@ FechaDia = Annotated[
 
 
 def _identificador(prefijo: str, descripcion: str) -> object:
-    """Identificador legible con prefijo, del CONTRATO-IDS.md.
+    """Identificador legible con prefijo (CLI-001, TXN-001).
 
     El patron es lo que impide que entre un ObjectId por descuido: un
     "507f1f77bcf86cd799439011" no pasa la validacion.

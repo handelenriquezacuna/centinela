@@ -27,7 +27,7 @@
 // `collMod`, nunca dropea), porque ya trae un documento real de H-07 que
 // no es responsabilidad de este archivo reponer.
 //
-// Contrato de datos (ver CLAUDE.md y scripts/practica1/CONTRATO-IDS.md):
+// Contrato de datos (ver CLAUDE.md y docs/06-plataforma.md):
 //   - Base de datos: "antifraude" (no "centinela").
 //   - Dinero: enteros de 64 bits en colones -> NumberLong(...) +
 //     bsonType "long". Nunca double. Campo moneda: "CRC" en transacciones.
@@ -50,7 +50,7 @@
 //     confirmada / descartada / escalada. El validador la restringe.
 //
 // Datos de ejemplo: el caso de uso ya documentado en docs/02-casos-de-uso.md
-// y scripts/practica1/CONTRATO-IDS.md (Maria Rodriguez, cuenta 8712-4455,
+// (Maria Rodriguez, cuenta 8712-4455,
 // TXN-001 de 280000 a las 22:47, agente Jose Solis). No se inventan clientes
 // ni montos nuevos; donde el contrato no da un valor (p.ej. destinos
 // frecuentes del perfil, fechas de alta de los otros 3 clientes) se marca
@@ -142,7 +142,7 @@ recrearColeccion("clientes", {
   }
 });
 
-// Documento de ejemplo real: Maria Rodriguez (CONTRATO-IDS.md). Los otros
+// Documento de ejemplo real: Maria Rodriguez (docs/02-casos-de-uso.md). Los otros
 // 3 clientes son el relleno del contrato (Luis, Ana, Carlos); sus fechas de
 // registro no estan dadas en ninguna fuente, son dato de relleno.
 db.clientes.insertMany([
@@ -213,7 +213,7 @@ db.cuentas.insertMany([
 // proyecto real lo produce un pipeline $merge (H-21); aqui se inserta a
 // mano el de Maria, que es el unico documentado con valores reales.
 // Relacion con clientes: es 1 a 1 y se resuelve con la propia _id, por
-// eso _id = cliente_id (decision de contrato, no la cubria CONTRATO-IDS.md
+// eso _id = cliente_id (decision de contrato, no la cubria el contrato de ids
 // y el scaffold de Practica 1 dejaba que Mongo generara un ObjectId, lo
 // cual violaba el contrato de identificadores). No se guarda un campo
 // cliente_id aparte porque seria un duplicado exacto de _id.
@@ -242,7 +242,7 @@ recrearColeccion("perfiles_comportamiento", {
     desviacion_crc: {
       bsonType: "long",
       minimum: 0,
-      description: "Desviacion estandar del monto en colones enteros (H-21: 'calcula promedio, desviacion, maximo...'). Opcional: CONTRATO-IDS.md no da un valor real para CLI-001, se completa cuando el pipeline $merge de H-21 la calcule"
+      description: "Desviacion estandar del monto en colones enteros (H-21: 'calcula promedio, desviacion, maximo...'). Opcional: el caso documentado no da un valor real para CLI-001, se completa cuando el pipeline $merge de H-21 la calcule"
     },
     num_transferencias: {
       bsonType: "int",
@@ -274,7 +274,7 @@ recrearColeccion("perfiles_comportamiento", {
 });
 
 // Valores reales documentados para CLI-001 (docs/02-casos-de-uso.md y
-// CONTRATO-IDS.md): 47 transferencias, promedio 25000, maximo 100000,
+// el contrato de ids de la Practica 1): 47 transferencias, promedio 25000, maximo 100000,
 // horario 07:00-19:00. destinos_frecuentes no tiene numeros dados en
 // ninguna fuente (solo se dice "5 numeros, todos con 3+ transferencias
 // previas"): son dato de relleno, 3 numeros para no inventar de mas.
@@ -872,7 +872,7 @@ recrearColeccion("casos", {
     },
     fecha_apertura: {
       bsonType: "date",
-      description: "ISODate UTC de cuando se abrio el caso. Opcional: el modelo Pydantic la declara, CONTRATO-IDS.md no da un valor real para CAS-001"
+      description: "ISODate UTC de cuando se abrio el caso. Opcional: el modelo Pydantic la declara, el caso documentado no da un valor real para CAS-001"
     },
     cuenta_destino: {
       bsonType: "string",
@@ -1088,7 +1088,7 @@ recrearColeccion("indicadores_diarios", {
     },
     calculado_en: {
       bsonType: "date",
-      description: "ISODate UTC del ultimo calculo del rollup (H-20: 'muestra la marca de tiempo del ultimo calculo'; nunca se recalcula al vuelo en la peticion). Opcional: no esta en CONTRATO-IDS.md, la escribe el pipeline $merge de H-21 cuando corra"
+      description: "ISODate UTC del ultimo calculo del rollup (H-20: 'muestra la marca de tiempo del ultimo calculo'; nunca se recalcula al vuelo en la peticion). Opcional: no la traia el contrato de ids de la Practica 1, la escribe el pipeline $merge de H-21 cuando corra"
     },
     esquema_version: {
       bsonType: "int",

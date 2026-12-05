@@ -1,6 +1,6 @@
 """Alertas y trabajo del agente: agentes, alertas, casos.
 
-Se corresponde con `scripts/practica1/c-alertas.js` (persona C).
+Bloque de la persona C en la Practica 1.
 
 `alertas` es la coleccion mas importante del proyecto: es la que el motor escribe,
 la que el portal lee por SSE y la que tiene la clave de idempotencia

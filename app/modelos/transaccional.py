@@ -1,6 +1,6 @@
 """Flujo transaccional y reglas: transacciones, reglas_deteccion, listas_riesgo.
 
-Se corresponde con `scripts/practica1/b-transaccional.js` (persona B).
+Bloque de la persona B en la Practica 1.
 
 Nota de nombres: donde el scaffold de la Practica 1 dice `monto` y `fecha`, aca
 dicen `monto_crc` (mas `moneda`) y `fecha`, con la regla de dinero e ISODate en UTC.
