@@ -18,7 +18,6 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from typing import Annotated, Any
-from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, Request, status
 from fastapi.responses import JSONResponse, Response
@@ -39,9 +38,6 @@ from app.seguridad.servicio import ServicioSesion
 
 enrutador = APIRouter(include_in_schema=False)
 enrutador_api = APIRouter(tags=["sesion"])
-
-DESTINO_POR_OMISION = "/panel"
-
 
 def dep_repo_agentes(base: BaseDep) -> ProtocoloRepoAgentes:
     return RepoAgentes(base)
@@ -72,30 +68,6 @@ async def _autenticar(
         maximo=servicio.intentos_maximos,
         bloqueo_minutos=servicio.bloqueo_minutos,
     )
-
-
-def destino_seguro(siguiente: str | None) -> str:
-    """Solo rutas internas: un `siguiente=//otro.sitio` no puede sacar al usuario del portal.
-
-    La regla la aplica hoy la SPA (`frontend/src/destino.ts`); esta es su par en Python y
-    `pruebas/contrato/prueba_formatos_compartidos.py` verifica que dan lo mismo.
-
-    Los navegadores quitan tabuladores y saltos de linea de una URL, asi que
-    `/<TAB>/otro.sitio` termina siendo `//otro.sitio`: se rechaza cualquier caracter de
-    control o espacio, y ademas la ruta interpretada no puede traer esquema ni dominio.
-    """
-    if (
-        not siguiente
-        or not siguiente.startswith("/")
-        or any(ord(c) < 0x21 or ord(c) == 0x7F for c in siguiente)
-        or "\\" in siguiente
-        or siguiente.startswith("//")
-    ):
-        return DESTINO_POR_OMISION
-    partes = urlsplit(siguiente)
-    if partes.scheme or partes.netloc or partes.path in ("/login", "/salir"):
-        return DESTINO_POR_OMISION
-    return siguiente
 
 
 def poner_cookie(respuesta: Response, servicio: ServicioSesion, token: str) -> None:

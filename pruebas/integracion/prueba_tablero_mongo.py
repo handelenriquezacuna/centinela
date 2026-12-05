@@ -16,7 +16,11 @@ async def prueba_get_tablero_con_la_base_de_demo(cliente_con_mongo: AsyncClient)
     respuesta = await cliente_con_mongo.get("/api/v1/tablero")
     assert respuesta.status_code == 200
     resumen = respuesta.json()["resumen"]
-    assert resumen["vacio"] is True or resumen["calculado_en"] is not None or "actual" in resumen
+    # Uno de los dos estados, cada uno con su forma: sin rollup dice cuantos dias miro;
+    # con rollup trae el periodo, los totales actual y previo, y su variacion.
+    assert resumen["dias"] >= 1
+    if not resumen["vacio"]:
+        assert {"periodo_actual", "actual", "previo", "total"} <= resumen.keys()
 
 
 @pytest.mark.asyncio
