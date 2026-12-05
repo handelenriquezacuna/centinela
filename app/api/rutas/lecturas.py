@@ -1,11 +1,9 @@
 """Lecturas JSON que necesitan las pantallas del portal (T-61), bajo `/api/v1`.
 
-Cada pagina HTMX arma sus datos en el servidor; la SPA React necesita esos mismos datos
-como JSON. Aqui no hay logica nueva: cada ruta llama a los mismos repositorios y a las
-mismas funciones puras que la pagina equivalente, asi que las dos interfaces no pueden
-divergir mientras convivan.
+La SPA React no calcula: necesita sus datos como JSON. Aqui no hay logica nueva: cada
+ruta llama a un repositorio y a funciones puras.
 
-| Ruta | Pantalla | Funcion que comparte con HTMX |
+| Ruta | Pantalla | Funcion que usa |
 |---|---|---|
 | `GET /alertas/{alerta_id}/detalle` | `/detalle/{alerta_id}` | `app/api/detalle.py` |
 | `GET /casos-destino` y `/casos-destino/{cuenta}` | `/panel` por cuenta destino | `app/api/casos.py` |

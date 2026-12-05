@@ -256,7 +256,7 @@ def prueba_lo_que_no_es_de_la_spa_ni_de_la_api_no_se_reenvia_ni_se_sirve_como_pa
     )
 
 
-@pytest.mark.parametrize("ruta", ["/api/v1/alertas/eventos", "/api/v1/alertas/flujo"])
+@pytest.mark.parametrize("ruta", ["/api/v1/alertas/eventos"])
 def prueba_los_canales_sse_salen_sin_buffer_y_con_timeout_alto(conf: str, ruta: str) -> None:
     from app.seguridad.permisos import ACCESOS
 

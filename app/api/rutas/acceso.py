@@ -1,16 +1,15 @@
-"""Entrar y salir (H-25): pantalla `/login`, `/salir`, el token de la API y el OpenAPI.
+"""Entrar y salir (H-25): el token de la API, la cookie de sesion y el OpenAPI.
 
-- `GET/POST /login`: formulario del portal. Si las credenciales sirven, deja la cookie
-  de sesion (HttpOnly, SameSite=Strict, `Secure` segun `sesion.cookie_segura`) y vuelve a
-  donde iba el usuario.
-- `POST /salir`: borra la cookie.
-- `POST /api/v1/sesion`: lo mismo para clientes de la API; devuelve el token para usarlo
-  como `Authorization: Bearer` y deja la MISMA cookie que `/login` (T-61): la SPA entra
-  por aqui, descarta el token del cuerpo y nunca lo guarda (ni en localStorage ni en
-  memoria); las peticiones siguientes viajan con la cookie HttpOnly.
+La pantalla `/login` la dibuja la SPA (`app/api/rutas/spa.py`); aqui solo vive la API.
+
+- `POST /api/v1/sesion`: valida las credenciales y devuelve el token para usarlo como
+  `Authorization: Bearer`; ademas deja la cookie de sesion (HttpOnly, SameSite=Strict,
+  `Secure` segun `sesion.cookie_segura`). La SPA entra por aqui, descarta el token del
+  cuerpo y nunca lo guarda (ni en localStorage ni en memoria); las peticiones siguientes
+  viajan con la cookie HttpOnly.
 - `GET /api/v1/sesion`: quien es la sesion, su rol, sus permisos y las pantallas que
   puede abrir. Es lo primero que pide la SPA.
-- `DELETE /api/v1/sesion`: borra la cookie (204). Publica, como `/salir`.
+- `DELETE /api/v1/sesion`: borra la cookie (204). Publica.
 - `GET /openapi.json`: el documento de la API, ahora detras de sesion. `/docs` y
   `/redoc` se retiraron: cargaban su JavaScript de una CDN y el portal no depende de una.
 """
@@ -19,16 +18,15 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from typing import Annotated, Any
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, Request, status
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
+from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.dependencias import BaseDep
 from app.api.errores import CodigoError, ErrorCentinela, respuestas_documentadas
 from app.api.esquemas_portal import PaginaPermitida, SesionActual
-from app.api.rutas.paginas import ENTORNO
 from app.api.rutas.spa import INICIO_POR_ROL, NAVEGACION_SPA, PAGINAS_SPA
 from app.api.sesion import ServicioSesionDep, SesionDep
 from app.modelos.alertas import RolAgente
@@ -79,6 +77,9 @@ async def _autenticar(
 def destino_seguro(siguiente: str | None) -> str:
     """Solo rutas internas: un `siguiente=//otro.sitio` no puede sacar al usuario del portal.
 
+    La regla la aplica hoy la SPA (`frontend/src/destino.ts`); esta es su par en Python y
+    `pruebas/contrato/prueba_formatos_compartidos.py` verifica que dan lo mismo.
+
     Los navegadores quitan tabuladores y saltos de linea de una URL, asi que
     `/<TAB>/otro.sitio` termina siendo `//otro.sitio`: se rechaza cualquier caracter de
     control o espacio, y ademas la ruta interpretada no puede traer esquema ni dominio.
@@ -97,52 +98,8 @@ def destino_seguro(siguiente: str | None) -> str:
     return siguiente
 
 
-def _pagina_login(
-    peticion: Request, *, mensaje: str | None = None, agente_id: str = "", estado: int = 200
-) -> HTMLResponse:
-    html = ENTORNO.get_template("paginas/login.html").render(
-        navegacion=[],
-        activa="",
-        mensaje=mensaje,
-        agente_id=agente_id,
-        siguiente=destino_seguro(peticion.query_params.get("siguiente")),
-    )
-    return HTMLResponse(html, status_code=estado)
-
-
-@enrutador.get("/login", response_class=HTMLResponse)
-async def formulario_login(peticion: Request) -> HTMLResponse:
-    return _pagina_login(peticion)
-
-
-@enrutador.post("/login", response_class=HTMLResponse)
-async def iniciar_sesion_portal(
-    peticion: Request, repo: RepoAgentesDep, servicio: ServicioSesionDep
-) -> Response:
-    cuerpo = parse_qs((await peticion.body()).decode("utf-8"), keep_blank_values=True)
-
-    def campo(nombre: str) -> str:
-        return cuerpo.get(nombre, [""])[0]
-
-    agente_id = campo("agente_id").strip()
-    agente = await _autenticar(peticion, repo, servicio, agente_id, campo("contrasena"))
-    if agente is None:
-        return _pagina_login(
-            peticion,
-            mensaje=MENSAJE_CREDENCIALES,
-            agente_id=agente_id,
-            estado=status.HTTP_401_UNAUTHORIZED,
-        )
-    token, _ = servicio.emitir(agente["_id"], RolAgente(agente["rol"]))
-    respuesta = RedirectResponse(
-        destino_seguro(campo("siguiente")), status_code=status.HTTP_303_SEE_OTHER
-    )
-    poner_cookie(respuesta, servicio, token)
-    return respuesta
-
-
 def poner_cookie(respuesta: Response, servicio: ServicioSesion, token: str) -> None:
-    """La cookie de sesion, una sola forma para el portal HTMX y la SPA."""
+    """La cookie de sesion: una sola forma, la que deja `POST /api/v1/sesion`."""
     respuesta.set_cookie(
         servicio.nombre_cookie,
         token,
@@ -162,13 +119,6 @@ def quitar_cookie(respuesta: Response, servicio: ServicioSesion) -> None:
         samesite="strict",
         secure=servicio.cookie_segura,
     )
-
-
-@enrutador.post("/salir")
-async def salir(servicio: ServicioSesionDep) -> RedirectResponse:
-    respuesta = RedirectResponse("/login", status_code=status.HTTP_303_SEE_OTHER)
-    quitar_cookie(respuesta, servicio)
-    return respuesta
 
 
 @enrutador.get("/openapi.json")
@@ -291,7 +241,7 @@ async def sesion_vigente(sesion: SesionDep, agentes: RepoAgentesDep) -> SesionAc
     summary="Cierra la sesion: borra la cookie",
 )
 async def cerrar_sesion_api(servicio: ServicioSesionDep) -> Response:
-    """Publica e idempotente, como `/salir`: sin sesion tambien responde 204."""
+    """Publica e idempotente: sin sesion tambien responde 204."""
     respuesta = Response(status_code=status.HTTP_204_NO_CONTENT)
     quitar_cookie(respuesta, servicio)
     return respuesta

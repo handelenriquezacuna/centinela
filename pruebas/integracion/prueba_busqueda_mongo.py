@@ -219,7 +219,7 @@ async def cliente_http(mongo_ok: Any) -> AsyncIterator[AsyncClient]:
     os.environ["CENTINELA_MONGO__BASE"] = BASE_BUSQUEDA
     obtener_ajustes.cache_clear()
     try:
-        async with LifespanManager(crear_aplicacion("htmx")) as gestionada, AsyncClient(
+        async with LifespanManager(crear_aplicacion()) as gestionada, AsyncClient(
             headers=encabezados_de(),
             transport=ASGITransport(app=gestionada.app), base_url="http://pruebas"
         ) as http:
@@ -244,11 +244,9 @@ async def prueba_la_api_completa_contra_mongo(cliente_http: AsyncClient) -> None
 
 
 @pytest.mark.asyncio
-async def prueba_la_pantalla_y_el_csv_contra_mongo(cliente_http: AsyncClient) -> None:
-    pantalla = await cliente_http.get("/busqueda", params={"estado_alerta": "nueva", "limite": "10"})
-    assert pantalla.status_code == 200 and "ALR-" in pantalla.text
+async def prueba_el_csv_contra_mongo(cliente_http: AsyncClient) -> None:
     exportado = await cliente_http.get(
-        "/busqueda/exportar.csv", params={"estado_alerta": "nueva"}
+        "/api/v1/transacciones/exportar.csv", params={"estado_alerta": "nueva"}
     )
     assert exportado.status_code == 200
     lineas = exportado.text.strip().split("\r\n")

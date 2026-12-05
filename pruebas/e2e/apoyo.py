@@ -1,12 +1,10 @@
-"""Apoyo compartido de las e2e: la SPA (por omision, T-67) y el respaldo HTMX (`htmx/`).
+"""Apoyo compartido de las e2e de la SPA.
 
-Aqui vive lo que usan las dos interfaces, para que un recorrido HTMX y su par de la SPA
-siembren exactamente lo mismo: la transaccion de riesgo que D1 convierte en alerta y el
-caso de tres victimas hacia la mula 6033-9001.
+Aqui vive lo que siembran varios recorridos: la transaccion de riesgo que D1 convierte en
+alerta y el caso de tres victimas hacia la mula 6033-9001.
 
-`page.goto("/ruta")` resuelve contra `base_url`: el servidor de la SPA en este directorio
-y el de HTMX en `htmx/` (su conftest lo cambia). Las pruebas de la SPA que reciben
-`servidor_e2e` navegan con la URL completa; es el mismo servidor.
+`page.goto("/ruta")` resuelve contra `base_url`: el servidor de la SPA. Las pruebas que
+reciben `servidor_e2e` navegan con la URL completa; es el mismo servidor.
 """
 
 from __future__ import annotations

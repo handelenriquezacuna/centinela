@@ -1,7 +1,6 @@
 """Respuestas JSON de las lecturas que una pantalla del portal necesita (T-61).
 
-La SPA React no calcula: pide estas respuestas y las dibuja. Cada una es la misma
-informacion que la pagina HTMX equivalente arma en el servidor, sacada de las mismas
+La SPA React no calcula: pide estas respuestas y las dibuja. Cada una la arma el servidor con
 funciones puras (`app/api/detalle.py`, `app/api/casos.py`, `app/api/sankey.py`,
 `app/api/graficos.py`). Las reglas de siempre valen aqui:
 
@@ -444,8 +443,8 @@ class RespuestaTablero(BaseModel):
     """El rollup del periodo y la geometria de sus graficos, ya calculada.
 
     `resumen` es la salida de `app/repos/tablero.resumir` (con `vacio: true` si no hay
-    `indicadores_diarios`); `graficos` es la de `app/api/graficos.graficos_tablero`. Los
-    numeros son los mismos que dibuja la pagina HTMX; la SPA no recalcula nada.
+    `indicadores_diarios`); `graficos` es la de `app/api/graficos.graficos_tablero`. La
+    SPA no recalcula nada.
     """
 
     dias: int = Field(ge=1)

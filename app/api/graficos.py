@@ -1,6 +1,6 @@
 """Geometria de los graficos del tablero (H-20) y del grafo de la red de mulas (T-35).
 
-El servidor calcula y la interfaz solo dibuja: lo usan las plantillas HTMX y la API JSON
+El servidor calcula y la interfaz solo dibuja: lo usa la API JSON
 (`GET /api/v1/tablero`, `GET /api/v1/red-mulas/{cuenta}/grafo`) que lee la SPA (T-61). Son
 funciones puras, en pixeles enteros; ni una consulta, ni una libreria de grafos en el
 navegador.

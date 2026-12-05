@@ -12,13 +12,11 @@ pytestmark = pytest.mark.mongo
 
 @pytest.mark.asyncio
 async def prueba_get_tablero_con_la_base_de_demo(cliente_con_mongo: AsyncClient) -> None:
-    """Con o sin rollup materializado, la pagina responde y dice en que estado esta."""
-    respuesta = await cliente_con_mongo.get("/tablero")
+    """Con o sin rollup materializado, la API responde y dice en que estado esta."""
+    respuesta = await cliente_con_mongo.get("/api/v1/tablero")
     assert respuesta.status_code == 200
-    assert "Tablero de indicadores" in respuesta.text
-    assert ("indicadores_diarios" in respuesta.text and "esta vacia" in respuesta.text) or (
-        'id="marca-calculo"' in respuesta.text
-    )
+    resumen = respuesta.json()["resumen"]
+    assert resumen["vacio"] is True or resumen["calculado_en"] is not None or "actual" in resumen
 
 
 @pytest.mark.asyncio
@@ -53,17 +51,14 @@ async def prueba_tablero_lee_el_rollup_de_la_coleccion(
             for dia, total in ((7, 2), (8, 3))
         ]
     )
-    html = (await cliente_con_mongo.get("/tablero?dias=1")).text
-    assert 'id="total-actual">3<' in html and 'id="total-previo">2<' in html
+    resumen = (await cliente_con_mongo.get("/api/v1/tablero?dias=1")).json()["resumen"]
+    assert resumen["total"]["actual"] == 3 and resumen["total"]["previo"] == 2
 
 
 @pytest.mark.asyncio
 async def prueba_get_red_mulas_con_la_base_de_demo(cliente_con_mongo: AsyncClient) -> None:
-    formulario = await cliente_con_mongo.get("/red-mulas")
-    assert formulario.status_code == 200
-    # 6033-9001 es el destino de ALR-001: sin salidas en el demo, la pagina lo dice.
-    respuesta = await cliente_con_mongo.get("/red-mulas/6033-9001")
+    # 6033-9001 es el destino de ALR-001: sin salidas en el demo, la red viene sin aristas.
+    respuesta = await cliente_con_mongo.get("/api/v1/red-mulas/6033-9001")
     assert respuesta.status_code == 200
-    assert "Propuestas para listas_riesgo" in respuesta.text
-    inexistente = await cliente_con_mongo.get("/red-mulas/CTA-999")
+    inexistente = await cliente_con_mongo.get("/api/v1/red-mulas/CTA-999")
     assert inexistente.status_code == 404

@@ -1,10 +1,10 @@
-"""El detalle de una alerta explicado (H-18): logica pura que comparten el portal y la API.
+"""El detalle de una alerta explicado (H-18): logica pura que usa la API.
 
-La pagina HTMX `/detalle/{alerta_id}` y `GET /api/v1/alertas/{alerta_id}/detalle` (T-61)
-muestran lo mismo: cada regla disparada con su aporte y su evidencia, los cortes de la
+`GET /api/v1/alertas/{alerta_id}/detalle` (T-61)
+muestra: cada regla disparada con su aporte y su evidencia, los cortes de la
 politica con que se calculo la severidad, el historial y las acciones que permite la
-maquina de estados. Todo eso se calcula aqui una sola vez; ni la plantilla ni la SPA lo
-recalculan. No hay consultas: el caso de una alerta escalada se pide al repositorio.
+maquina de estados. Todo eso se calcula aqui una sola vez; la SPA no lo
+recalcula. No hay consultas: el caso de una alerta escalada se pide al repositorio.
 """
 
 from __future__ import annotations

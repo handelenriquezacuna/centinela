@@ -33,11 +33,6 @@ from app.api.rutas import acceso as rutas_acceso
 from app.api.rutas import cliente as rutas_cliente
 from app.api.rutas import enrutador_v1
 from app.api.rutas import estado as rutas_estado
-from app.api.rutas import paginas as rutas_paginas
-from app.api.rutas import paginas_busqueda as rutas_paginas_busqueda
-from app.api.rutas import paginas_casos as rutas_paginas_casos
-from app.api.rutas import paginas_notificaciones as rutas_paginas_notificaciones
-from app.api.rutas import paginas_tablero as rutas_paginas_tablero
 from app.api.rutas import salud as rutas_salud
 from app.api.rutas import spa as rutas_spa
 from app.api.sesion import guardia, registrar_manejadores_sesion
@@ -59,9 +54,8 @@ from app.respaldos.servicio import ServicioRespaldos
 from app.seguridad.servicio import ServicioSesion
 from app.supervision import NOMBRE_LATIDO, Supervisor, latido
 
-# app/main.py -> app/estaticos. Aqui vive `htmx-ext-sse.js`, vendorizado: la extension
-# SSE no viene en el nucleo de htmx y el panel no puede depender de una CDN para
-# funcionar el dia de la defensa.
+# app/main.py -> app/estaticos. Aqui viven las hojas de estilo compartidas y el build de la
+# SPA (`app/estaticos/spa/`, ignorado por git): el portal no carga nada de internet.
 RUTA_ESTATICOS = Path(__file__).resolve().parent / "estaticos"
 
 DESCRIPCION = """
@@ -191,18 +185,12 @@ async def ciclo_vida(aplicacion: FastAPI) -> AsyncIterator[None]:
         registro.info("Centinela abajo, cliente de Mongo cerrado")
 
 
-def crear_aplicacion(interfaz: str | None = None) -> FastAPI:
+def crear_aplicacion() -> FastAPI:
     """Construye la aplicacion. Es una funcion para poder armarla en una prueba.
 
-    `interfaz` es `portal.interfaz` (`htmx` o `spa`, T-61); por omision la de los ajustes.
-    Con `spa`, el router de la SPA se registra ANTES que las paginas HTMX: para una misma
-    ruta gana el primero registrado, asi que `/panel` devuelve el `index.html` de la SPA y
-    los fragmentos HTMX (`/panel/cola`, formularios) siguen vivos mientras dure la
-    migracion. La fase 2 retira la rama HTMX.
+    Las rutas de pagina (`/panel`, `/detalle/...`) devuelven el `index.html` de la SPA
+    React (`app/api/rutas/spa.py`); lo demas es la API JSON bajo `/api/v1`.
     """
-    # `Ajustes()` y no `obtener_ajustes()`: construir la app no debe memorizar los ajustes
-    # que despues lee el lifespan (una prueba cambia el entorno entre una cosa y la otra).
-    elegida = interfaz or Ajustes().portal.interfaz
     aplicacion = FastAPI(
         title="Centinela",
         version=VERSION,
@@ -218,22 +206,15 @@ def crear_aplicacion(interfaz: str | None = None) -> FastAPI:
         redoc_url=None,
     )
 
-    aplicacion.state.interfaz = elegida
     registrar_manejadores(aplicacion)
     registrar_manejadores_sesion(aplicacion)
-    if elegida == "spa":
-        aplicacion.include_router(rutas_spa.enrutador)
-        # T-82: la pagina publica del cliente (/c/{token}), solo con la SPA que la dibuja.
-        aplicacion.include_router(rutas_cliente.enrutador_pagina)
+    aplicacion.include_router(rutas_spa.enrutador)
+    # T-82: la pagina publica del cliente (/c/{token}), que dibuja la SPA.
+    aplicacion.include_router(rutas_cliente.enrutador_pagina)
     aplicacion.include_router(rutas_acceso.enrutador)
     aplicacion.include_router(rutas_salud.enrutador)
     aplicacion.include_router(rutas_estado.enrutador)
     aplicacion.include_router(enrutador_v1)
-    aplicacion.include_router(rutas_paginas_tablero.enrutador)
-    aplicacion.include_router(rutas_paginas_busqueda.enrutador)
-    aplicacion.include_router(rutas_paginas_casos.enrutador)
-    aplicacion.include_router(rutas_paginas_notificaciones.enrutador)
-    aplicacion.include_router(rutas_paginas.enrutador)
 
     # Los estaticos se sirven desde el propio proceso: es un monolito y no hay un
     # servidor web delante. `check_dir=False` no se usa a proposito -si la carpeta

@@ -1,4 +1,4 @@
-"""Formatos de Costa Rica para el portal: un solo lugar, usado por todas las plantillas.
+"""Formatos de Costa Rica para el portal: un solo lugar, usado por la API JSON.
 
 La base guarda dinero como entero y fechas en UTC; aca se traduce al presentar:
 
@@ -12,8 +12,6 @@ from __future__ import annotations
 
 from datetime import datetime
 from typing import Any
-
-from jinja2 import Environment
 
 from app.modelos import ZONA_COSTA_RICA
 
@@ -83,12 +81,3 @@ def antiguedad_legible(segundos: float | None) -> str:
     if total < 86400:
         return f"{total // 3600} h"
     return f"{total // 86400} d"
-
-
-def registrar(entorno: Environment) -> None:
-    """Instala los filtros en un entorno de Jinja."""
-    entorno.filters["hora_costa_rica"] = hora_costa_rica
-    entorno.filters["colones"] = colones
-    entorno.filters["decimal"] = decimal
-    entorno.filters["porcentaje"] = porcentaje
-    entorno.filters["etiqueta"] = etiqueta

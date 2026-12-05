@@ -14,9 +14,8 @@ Sin sesion solo se puede entrar a `/login`, `/salud` y los estaticos (el montaje
 `/estaticos` no pasa por rutas de FastAPI y es publico por construccion; ahi vive tambien
 el build de la SPA, `/estaticos/spa/`, que no trae datos).
 
-Las rutas de pagina (`/panel`, `/detalle/{alerta_id}`, ...) tienen el mismo permiso con
-las dos interfaces (`portal.interfaz`): con `spa` devuelven el `index.html` de la SPA, y
-la decision de acceso sigue siendo esta tabla.
+Las rutas de pagina (`/panel`, `/detalle/{alerta_id}`, ...) devuelven el `index.html` de la
+SPA (`app/api/rutas/spa.py`); la decision de acceso sigue siendo esta tabla.
 """
 
 from __future__ import annotations
@@ -100,8 +99,6 @@ ACCESOS: tuple[Acceso, ...] = (
     # Sin sesion
     _a("GET", "/", None),
     _a("GET", "/login", None),
-    _a("POST", "/login", None),
-    _a("POST", "/salir", None),
     _a("GET", "/salud", None),
     _a("POST", "/api/v1/sesion", None),
     _a("DELETE", "/api/v1/sesion", None),
@@ -116,12 +113,7 @@ ACCESOS: tuple[Acceso, ...] = (
     _a("GET", "/openapi.json", Permiso.SESION),
     # Panel y alertas
     _a("GET", "/panel", Permiso.PANEL),
-    _a("GET", "/panel/cola", Permiso.PANEL),
-    _a("GET", "/panel/casos", Permiso.PANEL),
-    _a("GET", "/panel/casos/{cuenta}", Permiso.PANEL),
-    _a("GET", "/panel/rezago", Permiso.PANEL),
     _a("GET", "/api/v1/alertas", Permiso.PANEL),
-    _a("GET", "/api/v1/alertas/flujo", Permiso.PANEL),
     _a("GET", "/api/v1/alertas/eventos", Permiso.PANEL),
     _a("GET", "/api/v1/casos-destino", Permiso.PANEL),
     _a("GET", "/api/v1/casos-destino/{cuenta}", Permiso.PANEL),
@@ -130,29 +122,22 @@ ACCESOS: tuple[Acceso, ...] = (
     _a("GET", "/detalle", Permiso.DETALLE),
     _a("GET", "/detalle/{alerta_id}", Permiso.DETALLE),
     _a("GET", "/api/v1/alertas/{alerta_id}/detalle", Permiso.DETALLE),
-    _a("POST", "/detalle/{alerta_id}/transicion", Permiso.RESOLVER),
     _a("POST", "/api/v1/alertas/{alerta_id}/transiciones", Permiso.RESOLVER),
     _a("POST", "/api/v1/alertas/transiciones", Permiso.RESOLVER),
-    _a("POST", "/panel/lote", Permiso.RESOLVER),
     # Busqueda forense
     _a("GET", "/busqueda", Permiso.BUSCAR),
-    _a("GET", "/busqueda/exportar.csv", Permiso.BUSCAR),
     _a("GET", "/api/v1/transacciones", Permiso.BUSCAR),
     _a("GET", "/api/v1/transacciones/exportar.csv", Permiso.BUSCAR),
     # Red de mulas
     _a("GET", "/red-mulas", Permiso.RED_MULAS),
     _a("GET", "/red-mulas/{cuenta}", Permiso.RED_MULAS),
-    _a("GET", "/red-mulas/{cuenta}/sankey", Permiso.RED_MULAS),
     _a("GET", "/api/v1/red-mulas/{cuenta}", Permiso.RED_MULAS),
     _a("GET", "/api/v1/red-mulas/{cuenta}/sankey", Permiso.RED_MULAS),
     _a("GET", "/api/v1/red-mulas/{cuenta}/grafo", Permiso.RED_MULAS),
     # Listas de riesgo: solo supervisor y administrador
     _a("POST", "/api/v1/red-mulas/{cuenta}/propuestas/{propuesta}", Permiso.GESTIONAR_LISTAS),
-    _a("POST", "/red-mulas/{cuenta}/propuestas/{propuesta}", Permiso.GESTIONAR_LISTAS),
     _a("POST", "/api/v1/listas-riesgo", Permiso.GESTIONAR_LISTAS),
-    _a("POST", "/red-mulas/{cuenta}/mulas/{objetivo}", Permiso.GESTIONAR_LISTAS),
     _a("DELETE", "/api/v1/listas-riesgo/{riesgo_id}", Permiso.GESTIONAR_LISTAS),
-    _a("POST", "/red-mulas/{cuenta}/listas-riesgo/{riesgo_id}/baja", Permiso.GESTIONAR_LISTAS),
     # Tablero
     _a("GET", "/tablero", Permiso.TABLERO),
     _a("GET", "/api/v1/efectividad", Permiso.TABLERO),
@@ -169,7 +154,6 @@ ACCESOS: tuple[Acceso, ...] = (
     _a("GET", "/api/v1/reglas/tipos", Permiso.VER_REGLAS),
     _a("GET", "/api/v1/reglas/{regla_id}", Permiso.VER_REGLAS),
     _a("GET", "/api/v1/politica", Permiso.VER_REGLAS),
-    _a("POST", "/reglas/{regla_id}", Permiso.EDITAR_REGLAS),
     _a("POST", "/api/v1/reglas", Permiso.EDITAR_REGLAS),
     _a("POST", "/api/v1/reglas/simular", Permiso.EDITAR_REGLAS),
     _a("PATCH", "/api/v1/reglas/{regla_id}", Permiso.EDITAR_REGLAS),

@@ -100,7 +100,7 @@ Que mirar: `transacciones: 7` y `alertas: 3` son la base sin ninguna corrida de 
 ### 0.5 App
 
 ```
-unset VIRTUAL_ENV && CENTINELA_MONGO__URI="mongodb://localhost:27312/?replicaSet=rsfraude" CENTINELA_PORTAL__INTERFAZ=htmx CENTINELA_SESION__CLAVE="clave-de-pruebas-0123456789-abcdefghijklmnop" uv run uvicorn app.main:app --host 127.0.0.1 --port 8150
+unset VIRTUAL_ENV && CENTINELA_MONGO__URI="mongodb://localhost:27312/?replicaSet=rsfraude" CENTINELA_SESION__CLAVE="clave-de-pruebas-0123456789-abcdefghijklmnop" uv run uvicorn app.main:app --host 127.0.0.1 --port 8150
 ```
 
 ```

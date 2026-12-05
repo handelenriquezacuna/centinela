@@ -1,10 +1,8 @@
-"""Los estaticos vendorizados: que esten, que sean lo que dicen, y que nada venga de un CDN.
+"""Los estaticos: que esten los compartidos con la SPA y que nada venga de un CDN.
 
-`app/estaticos/PROCEDENCIA.md` dice que al reemplazar un archivo vendorizado se corre
-`tareas.py pruebas --tipo arquitectura` y que eso verifica el archivo. Este modulo es lo
-que hace cierta esa frase: antes la documentacion prometia una compuerta que no existia,
-y un doc que promete una compuerta ausente es peor que no prometerla -alguien reemplaza el
-archivo por uno vacio, corre las pruebas, ve verde y se va tranquilo-.
+Desde T-68 no hay bibliotecas vendorizadas: se retiro HTMX y la SPA lleva sus dependencias
+dentro del bundle (`npm ci` desde el lock). Lo que queda en `app/estaticos/` son las hojas de
+estilo que la SPA enlaza (`centinela.css`, `detalle.css`, ...) y su build (`spa/`, generado).
 
 La regla del CDN no es estetica. El dia de la defensa puede no haber internet, y una
 pantalla que se queda sin su biblioteca porque no cargo de unpkg es un error en tiempo de
@@ -20,16 +18,20 @@ import pytest
 RAIZ = Path(__file__).resolve().parents[2]
 ESTATICOS = RAIZ / "app" / "estaticos"
 
-# Lo que el navegador necesita y por eso vive en el repo. La extension es parte del
-# contrato: un `.js` que llego como `.txt` no lo sirve el navegador como script.
-VENDORIZADOS = ("htmx-ext-sse.js", "htmx.min.js")
+# Las hojas de estilo que la SPA enlaza desde `/estaticos/` (index.html y sus paginas).
+HOJAS_DE_LA_SPA = (
+    "centinela.css",
+    "cliente.css",
+    "detalle.css",
+    "sankey.css",
+    "tablero.css",
+)
 
 # Dominios de los que NO se carga nada. Si aparece uno en `app/`, alguien cambio un
 # archivo local por una etiqueta con `src` a internet.
 CDN_PROHIBIDOS = ("unpkg.com", "jsdelivr.net", "cdnjs.cloudflare.com", "cdn.")
 
-# Extensiones que se revisan buscando referencias a CDN. La procedencia se documenta en
-# Markdown y ahi si es legitimo nombrar de donde salio el archivo.
+# Extensiones que se revisan buscando referencias a CDN.
 EXTENSIONES_REVISADAS = (".py", ".js", ".css", ".html", ".ts", ".tsx")
 
 # El build de la SPA (T-61) es generado e ignorado por git: la regla se aplica a su
@@ -43,58 +45,33 @@ def prueba_la_carpeta_de_estaticos_existe() -> None:
     assert ESTATICOS.is_dir(), f"falta la carpeta {ESTATICOS}"
 
 
-@pytest.mark.parametrize("nombre", VENDORIZADOS)
-def prueba_el_vendorizado_existe_y_no_esta_vacio(nombre: str) -> None:
+@pytest.mark.parametrize("nombre", HOJAS_DE_LA_SPA)
+def prueba_la_hoja_de_estilo_que_enlaza_la_spa_existe(nombre: str) -> None:
     archivo = ESTATICOS / nombre
-    assert archivo.is_file(), (
-        f"falta {nombre} en app/estaticos/. Se vendoriza a proposito: ver PROCEDENCIA.md"
-    )
+    assert archivo.is_file(), f"falta {nombre} en app/estaticos/: la SPA lo enlaza"
     assert archivo.stat().st_size > 0, f"{nombre} esta vacio"
 
 
-@pytest.mark.parametrize("nombre", VENDORIZADOS)
-def prueba_el_vendorizado_tiene_contenido_real_y_no_un_marcador(nombre: str) -> None:
-    """Un marcador (`TODO: bajar el archivo`) pesa unos bytes; la biblioteca, varios KB.
-
-    Se mide en bytes y no en lineas: un `.min.js` legitimo ocupa una sola linea.
-    """
-    tamano = (ESTATICOS / nombre).stat().st_size
-    assert tamano > 2_000, (
-        f"{nombre} pesa {tamano} bytes: parece un marcador, no la biblioteca"
-    )
-
-
-@pytest.mark.parametrize("nombre", VENDORIZADOS)
-def prueba_el_vendorizado_coincide_con_el_hash_de_su_procedencia(nombre: str) -> None:
-    """El archivo servido es exactamente el que PROCEDENCIA.md dice que se bajo."""
-    import hashlib
+def prueba_la_spa_solo_enlaza_hojas_que_existen() -> None:
+    """Cada `/estaticos/*.css` que nombra la fuente de la SPA tiene su archivo."""
     import re
 
-    procedencia = (ESTATICOS / "PROCEDENCIA.md").read_text(encoding="utf-8")
-    fila = next(
-        (linea for linea in procedencia.splitlines() if f"`{nombre}`" in linea), None
-    )
-    assert fila is not None, f"{nombre} no tiene fila en PROCEDENCIA.md"
-    esperado = re.findall(r"`([0-9a-f]{64})`", fila)
-    assert esperado, f"la fila de {nombre} en PROCEDENCIA.md no trae SHA-256"
-    real = hashlib.sha256((ESTATICOS / nombre).read_bytes()).hexdigest()
-    assert real == esperado[0], f"{nombre} no coincide con el hash de PROCEDENCIA.md"
+    faltan: list[str] = []
+    for fuente in FUENTE_SPA:
+        archivos = [fuente] if fuente.is_file() else list(fuente.rglob("*"))
+        for archivo in archivos:
+            if not archivo.is_file() or archivo.suffix not in (".tsx", ".ts", ".html"):
+                continue
+            texto = archivo.read_text(encoding="utf-8", errors="ignore")
+            for nombre in re.findall(r"/estaticos/([\w.-]+\.css)", texto):
+                if not (ESTATICOS / nombre).is_file():
+                    faltan.append(f"{archivo.relative_to(RAIZ)} enlaza {nombre}")
+    assert not faltan, "\n  ".join(faltan)
 
 
-@pytest.mark.parametrize("nombre", VENDORIZADOS)
-def prueba_la_extension_es_la_que_el_navegador_espera(nombre: str) -> None:
-    assert (ESTATICOS / nombre).suffix == ".js", (
-        f"{nombre} no es .js; el navegador no lo va a servir como script"
-    )
-
-
-def prueba_la_procedencia_esta_documentada() -> None:
-    """De donde salio cada archivo y con que version, para poder actualizarlo despues."""
-    procedencia = ESTATICOS / "PROCEDENCIA.md"
-    assert procedencia.is_file(), "falta app/estaticos/PROCEDENCIA.md"
-    texto = procedencia.read_text(encoding="utf-8")
-    for nombre in VENDORIZADOS:
-        assert nombre in texto, f"PROCEDENCIA.md no menciona {nombre}"
+def prueba_no_quedan_bibliotecas_de_htmx() -> None:
+    """T-68: el portal HTMX se retiro; su biblioteca no debe volver a `app/estaticos/`."""
+    assert not list(ESTATICOS.glob("htmx*")), "HTMX se retiro en T-68"
 
 
 def _revisados() -> list[Path]:

@@ -474,7 +474,7 @@ desde el host y obligaría a editar el archivo `hosts` en Windows.
 
 - **Mismo origen.** El navegador habla con un solo servidor: la cookie HttpOnly
   SameSite=Strict de la sesión y la tabla de permisos no cambian.
-- **SSE.** `/api/v1/alertas/eventos` (y `/flujo`, el canal HTML de HTMX) salen con
+- **SSE.** `/api/v1/alertas/eventos` (el canal HTML `/flujo` de HTMX se retiro en T-68) sale con
   `proxy_buffering off`, `proxy_cache off`, `gzip off`, `X-Accel-Buffering: no` y
   `proxy_read_timeout 24h`. Sin eso nginx acumula la respuesta y el panel no ve nada.
 - **SPA.** Toda ruta de página (`/`, `/login`, `/panel`, `/detalle/...`, `/busqueda`,
@@ -663,7 +663,7 @@ note.
 El orden es `fecha_creacion` descendente con `_id` como desempate. Sin el desempate,
 paginar puede repetir un documento o saltárselo.
 
-### El canal SSE: `GET /api/v1/alertas/flujo`
+### El canal SSE: `GET /api/v1/alertas/eventos`
 
 Es cómo la alerta nueva llega al panel sin que el agente recargue. Y la decisión de
 fondo, la que hay que no deshacer por error: **no hay bus en memoria.**
@@ -683,8 +683,8 @@ maquinaria, no más.
 | Identificador del evento | El token de reanudación del Change Stream. Es lo que el navegador devuelve en `Last-Event-ID` |
 | Reconexión | Se reabre con `resumeAfter` y ese token, **con el mismo pipeline y las mismas opciones**: cambiarlos al reanudar da comportamiento impredecible |
 | Token inservible | Si el oplog ya rodó, Mongo responde `ChangeStreamHistoryLost`. El canal emite un evento `resincronizar` y el panel vuelve a pedir su cola a `/api/v1/alertas` |
-| Formato | Fragmento HTML de la fila, escrito tal cual con `ServerSentEvent(data=...)` (nunca `JSONServerSentEvent`, que lo entrecomillaría). La SPA usa el canal hermano `GET /api/v1/alertas/eventos`, con el mismo contrato y cuerpo JSON: ver "Portal SPA React (T-61)" |
-| Cliente | htmx más la extensión `htmx-ext-sse`, vendorizada como archivo aparte en `app/estaticos/`. **No viene en el núcleo de htmx**, y agrega su propia reconexión con espera progresiva sobre la del navegador |
+| Formato | Una línea de JSON por evento, escrita tal cual con `ServerSentEvent(data=...)` (nunca `JSONServerSentEvent`, que lo entrecomillaría): ver "Portal SPA React (T-61)". Hasta T-67 existió un canal hermano `/flujo` con un fragmento HTML para HTMX; T-68 lo retiró |
+| Cliente | La SPA, con `EventSource` del navegador |
 
 **Lo que se promete, dicho con precisión.** `Last-Event-ID` lo manda el navegador solo,
 pero recuperar lo perdido lo tiene que implementar el servidor: no es automático. Y lo
@@ -856,7 +856,7 @@ H-00A y H-00B están cerradas. Lo que sigue no es de la plataforma:
 | El disparador D3, que recalcula indicadores | Va con H-22 — **C**. El pipeline y el disparador que lo invoca son una sola unidad de trabajo: repartirlos entre dos personas deja la integración colgando |
 | `scripts/procedimientos/` con los recálculos corribles por `mongosh --file` | **A**, y es lo que cubre el rubro 9 de la rúbrica |
 | El generador con Faker, a escala de proyecto | H-03 a H-05 — **A** |
-| Las plantillas del portal conectadas a Jinja y al canal SSE | H-17 en su segunda mitad — **C** |
+| El portal conectado al canal SSE (primero con plantillas Jinja, hoy la SPA React) | H-17 en su segunda mitad — **C** |
 | Los endpoints de escritura: resolver una alerta, gestionar reglas | H-14 y H-16 — **D** |
 
 **Dos rubros de la rúbrica siguen sin evidencia**, y valen 6 de 30 puntos: los
@@ -867,25 +867,13 @@ segundo.
 
 ## Portal conectado (H-17 y T-16)
 
-> Desde T-67 esto es el **respaldo**: el portal por omisión es la SPA (sección siguiente).
-> Estas páginas se sirven con `CENTINELA_PORTAL__INTERFAZ=htmx` hasta que T-68 las retire.
-
-Paginas HTML en `app/api/rutas/paginas.py`, fuera de `/api/v1`, con Jinja y HTMX
-vendorizados (`app/estaticos/PROCEDENCIA.md`). Arrancar con `uvicorn app.main:app` y abrir
-`http://localhost:8000/panel`.
-
-| Ruta | Que hace |
-|---|---|
-| `/panel` | Cola ordenada por severidad y fecha; se mantiene por SSE (`/api/v1/alertas/flujo`). `resincronizar` y una reconexion piden de nuevo `/panel/cola` |
-| `/reglas` | Catalogo, edicion con `version_esperada` (409 visible), versiones anteriores, tipos soportados y politica vigente en solo lectura |
-| `/detalle/{alerta_id}` | H-18. Transaccion, perfil, cada regla con version, aporte y explicacion (tabla que suma hasta el puntaje, con los cortes de la politica y el alcanzado), politica usada, historial en orden y resolucion: botones solo para lo que permite la maquina de estados, selector de agente (sin autenticacion hasta H-25) y el 409 como mensaje. Una alerta v1 muestra los ids y "alerta v1: migrar con python tareas.py migrar". Resolver usa el mismo handler que `POST /api/v1/alertas/{id}/transiciones`; escalar muestra el caso creado |
-| `/detalle`, `/busqueda` | Maqueta estatica dentro de la plantilla base, marcada "en construccion" (H-19 pendiente) |
-| `/tablero` (H-20) | Lee `indicadores_diarios` (`app/repos/tablero.py`), suma el periodo (`?dias=`, 1 a 30) contra el anterior y dibuja SVG generado en el servidor. Muestra `calculado_en` en hora CR. Con la coleccion vacia sugiere `python tareas.py indicadores`. `por_agente` y `por_hora` son opcionales en el rollup: si faltan, la pagina lo dice |
-| `/red-mulas/{cuenta}` (T-35) | Grafo SVG de `RepoRedMulas`: nodos por nivel, aristas con monto y minutos entre eslabones, y propuestas para `listas_riesgo` (solo lectura). El detalle de alerta enlaza desde la cuenta destino. Rutas en `app/api/rutas/paginas_tablero.py`, registrado antes de `paginas.py` |
-
-La fila del panel es la misma plantilla (`sse/fila_alerta.html`) para la carga inicial y
-para cada evento SSE. El formulario de reglas reutiliza el handler de `PATCH
-/api/v1/reglas/{id}`. Sin autenticacion hasta H-25: la cabecera lo avisa ("modo local").
+> Historia: el portal de H-17 y T-16 fueron páginas Jinja + HTMX (`app/api/rutas/paginas*.py`,
+> `app/plantillas/`, `app/estaticos/htmx*.js`). T-61 a T-67 las migraron a la SPA React y
+> **T-68 las retiró**: ya no existen ni la opción `portal.interfaz` ni la dependencia
+> `jinja2`. Lo que sigue en pie es el canal SSE (`/api/v1/alertas/eventos`), la API JSON y las
+> lecturas puras que antes compartían las páginas y la API (`app/api/detalle.py`,
+> `casos.py`, `sankey.py`, `graficos.py`, `formatos.py`). Las pantallas (panel, detalle,
+> búsqueda, tablero, reglas, red de mulas) las dibuja `frontend/`.
 
 ## Portal SPA React (T-61)
 
@@ -899,37 +887,19 @@ se versiona):
 Un solo proceso, como siempre: `uvicorn app.main:app`. Node solo se usa para construir;
 en ejecución FastAPI sirve el `index.html` y los archivos del build.
 
-### Las dos interfaces hasta T-68: `portal.interfaz`
+### Una sola interfaz (T-68)
 
-| Valor | Rutas de página (`/`, `/login`, `/panel`, `/detalle`, `/detalle/{alerta_id}`, `/busqueda`, `/red-mulas`, `/red-mulas/{cuenta}`, `/tablero`, `/reglas`) |
-|---|---|
-| `spa` (por omisión desde T-67) | El `index.html` de `app/estaticos/spa/`; React Router dibuja la pantalla. Sin build, 503 con la instrucción `python tareas.py front` (un 403 sigue siendo 403) |
-| `htmx` (respaldo hasta T-68, 2 de diciembre) | Las páginas Jinja de siempre |
+Las rutas de página (`/`, `/login`, `/panel`, `/detalle`, `/detalle/{alerta_id}`, `/busqueda`,
+`/red-mulas`, `/red-mulas/{cuenta}`, `/tablero`, `/reglas`, `/administracion/...`,
+`/notificaciones`, `/simulador-sms`) devuelven el `index.html` de `app/estaticos/spa/`; React
+Router dibuja la pantalla. Sin build, 503 con la instrucción `python tareas.py front` (un 403
+sigue siendo 403). El guardia corre antes: sin sesión redirige a `/login?siguiente=...` y con
+un rol sin permiso devuelve el `index.html` con 403 (la SPA muestra "Acceso denegado").
 
-Con `spa` el router de la SPA (`app/api/rutas/spa.py`) se registra antes que las páginas
-HTMX y gana en las mismas rutas; los fragmentos y formularios HTMX (`/panel/cola`,
-`/panel/lote`, `POST /login`, ...) siguen vivos. Las rutas de página tienen el mismo
-permiso con las dos interfaces: el guardia corre antes, así que sin sesión redirige a
-`/login?siguiente=...` y con un rol sin permiso devuelve el `index.html` con 403 (la SPA
-muestra "Acceso denegado").
-
-**Volver a HTMX en un paso (plan B de la defensa).** Sin tocar ningún archivo:
-
-```
-CENTINELA_PORTAL__INTERFAZ=htmx python tareas.py dev          # macOS y Linux
-$env:CENTINELA_PORTAL__INTERFAZ="htmx"; python tareas.py dev   # Windows (PowerShell)
-```
-
-Con la API en Compose (modalidad B), la misma variable en el servicio `api` (el portal HTMX no existe detrás de `web`: nginx solo sirve la SPA). Para que
-quede fijo en una máquina, `portal: {interfaz: htmx}` en `config/centinela.local.yml`.
-Las mismas URLs, la misma sesión (la cookie es la misma) y los mismos datos: solo cambia
-quién dibuja. Para volver a la SPA, quitar la variable.
-
-**La vista recordada del panel** ("Por cuenta destino" o "Por alerta") vive en un lugar
-distinto en cada interfaz, con el mismo nombre: `localStorage["centinela_vista"]` en la
-SPA y la cookie `centinela_vista` en HTMX. Por eso, al cambiar de interfaz, el panel abre
-con la vista por omisión (por cuenta destino, D-56) hasta que se vuelva a elegir. Es
-esperado, no un error.
+Hasta T-67 `portal.interfaz` permitía volver a las páginas Jinja + HTMX como plan B. T-68
+(retiro del respaldo, aprobado antes de la defensa) quitó la opción, el router de páginas, las
+plantillas, los estáticos de HTMX y la dependencia `jinja2`: la migración queda en el
+historial de git (etiqueta `avance2` y anteriores) si hiciera falta consultarla.
 
 ### Correr, construir y probar
 
@@ -938,9 +908,8 @@ esperado, no un error.
 | Instalar y construir (lo que corre el CI) | `python tareas.py front` (equivale a `npm --prefix frontend ci && npm --prefix frontend run build`) |
 | Desarrollar con recarga | `python tareas.py dev --front` y abrir `http://127.0.0.1:8173/panel`. Vite manda `/api`, `/estado`, `/salud` y `/estaticos` a la API (`CENTINELA_API`, por omisión `http://127.0.0.1:8000`) |
 | Servir el build desde FastAPI | `python tareas.py dev` y abrir `http://127.0.0.1:8000/panel` (construye la SPA si falta) |
-| Servir el respaldo HTMX | `CENTINELA_PORTAL__INTERFAZ=htmx python tareas.py dev` |
 | Compuertas del frontend | En `frontend/`: `npm run lint`, `npm run typecheck`, `npm test` (Vitest), `npm audit --audit-level=high`, `npm run build` |
-| Las e2e | `python tareas.py e2e`: las de la SPA (`pruebas/e2e/prueba_spa_*.py`) y las del respaldo (`pruebas/e2e/htmx/`); necesita el build |
+| Las e2e | `python tareas.py e2e`: las de la SPA (`pruebas/e2e/prueba_spa_*.py`); necesita el build |
 
 - Node **26.8.1**, fijado en `frontend/.nvmrc` y en `engines` (con `engine-strict`), la
   misma versión en local y en el CI (`actions/setup-node` lee el `.nvmrc`). Versiones
@@ -950,13 +919,9 @@ esperado, no un error.
   ESLint mínimo: lo recomendado de JS y TS y las reglas de hooks de React.
 - El build (`app/estaticos/spa/`) no se versiona. La regla de "nada desde un CDN" se aplica
   a su fuente (`frontend/src`, `frontend/index.html`); la de emojis también.
-- Las e2e de la SPA corren contra el `uvicorn` principal (`servidor_e2e`, `base_url`),
-  que sirve la interfaz por omisión. Las del respaldo HTMX viven en `pruebas/e2e/htmx/` y
-  corren contra un segundo `uvicorn` (`servidor_htmx`) sobre la misma base
-  `antifraude_pruebas_e2e` con `portal.interfaz: htmx`; su `conftest.py` cambia la URL de
-  los contextos del navegador. Los dos procesos corren D1; el índice único de
-  `alertas.transaccion_id` mantiene una alerta por transacción. Cada nivel tiene una
-  prueba que verifica a qué interfaz le está hablando. T-68 borra `htmx/` entero.
+- Las e2e de la SPA corren contra el `uvicorn` principal (`servidor_e2e`, `base_url`).
+  Un solo D2 por base: el servidor de sesión corta corre con `notificaciones.activa: false`
+  para que dos D2 no procesen el mismo SMS.
 
 ### Árbol de `frontend/src`
 
@@ -1042,9 +1007,9 @@ Los casos de `frontend/src/formatos.casos.json` los verifican
 
 Todas bajo `/api/v1`, en `app/api/rutas/lecturas.py`, con su permiso en la tabla y su
 esquema en OpenAPI (`app/api/esquemas_portal.py`). Ninguna calcula nada nuevo: usan las
-mismas funciones puras que la página HTMX.
+funciones puras (hasta T-67 las compartían con las páginas HTMX).
 
-| Ruta | Permiso | Devuelve | Comparte con HTMX |
+| Ruta | Permiso | Devuelve | Función pura que usa |
 |---|---|---|---|
 | `GET /alertas/{alerta_id}/detalle` | detalle | Alerta, transacción (sin `simulacion`), cliente, perfil, cada regla con aporte, acumulado y evidencia, cortes con el alcanzado, política (`usada`/`vigente`/`ninguna`), acciones que permite la máquina, caso y nombres de agentes | `app/api/detalle.py` |
 | `GET /casos-destino[?limite=&desplazamiento=]` | panel | Página de cuentas destino con alertas abiertas: totales, víctimas, monto entero, severidad y puntaje máximos, reglas repetidas, alertas (`_id`), sugerencia y acciones de lote | `app/api/casos.py`, `RepoCasosDestino` |
@@ -1055,16 +1020,15 @@ mismas funciones puras que la página HTMX.
 | `GET /red-mulas/{cuenta}/grafo?...` | red_mulas | La red, la posición de nodos y aristas, y las entradas de `listas_riesgo` solo para quien puede darlas de baja | `app/api/graficos.disponer_grafo` |
 
 Lo que ya existía y la SPA usa tal cual: `GET /alertas`, `POST /alertas/{id}/transiciones`,
-`POST /alertas/transiciones` (lote), `GET /transacciones`, `GET /transacciones/exportar.csv` (T-65: los mismos filtros, montos enteros, fechas en hora de Costa Rica, hasta 10.000 filas; el de HTMX, `/busqueda/exportar.csv`, comparte su escritura),
+`POST /alertas/transiciones` (lote), `GET /transacciones`, `GET /transacciones/exportar.csv` (T-65: los mismos filtros, montos enteros, fechas en hora de Costa Rica, hasta 10.000 filas),
 `/reglas`, `/politica`, `/efectividad`, `GET /red-mulas/{cuenta}`, `POST /listas-riesgo`,
 `DELETE /listas-riesgo/{id}` y `POST /red-mulas/{cuenta}/propuestas/{propuesta}`.
 
 ### Canal SSE JSON: `GET /api/v1/alertas/eventos` (contrato compartido)
 
-Es el mismo canal que `/api/v1/alertas/flujo`: el mismo bucle (`eventos_de_alertas`), el
-mismo change stream de `alertas`, los mismos nombres de evento, el mismo `id` (token de
-reanudación en base64url), la misma reanudación por `Last-Event-ID` (o `?ultimo_evento=`
-para `curl`) y el mismo `resincronizar`. Cambia solo el cuerpo, que es una línea de JSON.
+Es el único canal de alertas (T-68 retiró el `/flujo` HTML): el bucle `eventos_de_alertas`,
+el change stream de `alertas`, el `id` (token de reanudación en base64url), la reanudación por
+`Last-Event-ID` (o `?ultimo_evento=` para `curl`) y `resincronizar`. El cuerpo es una línea de JSON.
 Lo cambia el arquitecto, con su prueba (`pruebas/contrato/prueba_canal_json.py` y
 `pruebas/integracion/prueba_lecturas_mongo.py`).
 
@@ -1104,27 +1068,27 @@ de `GET /api/v1/sesion`), `GrafoRed` y `DialogoConfirmacion` (`<dialog>` modal n
 Esc y retorno del foco). No agregaron endpoints.
 
 Las siete pantallas están migradas (fases 1, 2A, 2B y 2C). Desde T-67 cada recorrido de
-la defensa tiene su e2e contra la SPA en el servidor principal; las del respaldo HTMX siguen
-en `pruebas/e2e/htmx/` hasta T-68. La explicación de cada regla del detalle (incluida una
+la defensa tiene su e2e contra la SPA en el servidor principal (las del respaldo HTMX se
+borraron en T-68). La explicación de cada regla del detalle (incluida una
 regla nueva como R-11) la escribe el servidor: la SPA muestra `explicacion` y `evidencia`
 tal cual, sin código por regla.
 
-| Recorrido de la defensa | Endpoint de la SPA | E2E de la SPA (`pruebas/e2e/`) | E2E del respaldo (`pruebas/e2e/htmx/`) |
-|---|---|---|---|
-| Login: credencial buena, mala, anti redirección abierta, cookie HttpOnly | `POST/GET/DELETE /api/v1/sesion` | `prueba_spa_login_permisos.py` (4), `prueba_spa_panel.py` | `prueba_login.py` (4) |
-| Tiempo real, vista por cuenta destino | `GET /api/v1/casos-destino` + canal JSON | `prueba_spa_panel.py` | `prueba_tiempo_real.py` |
-| Tiempo real, vista por alerta, y la vista recordada | `GET /api/v1/alertas` + canal JSON | `prueba_spa_cola_busqueda.py` | `prueba_tiempo_real.py`, `prueba_casos.py` |
-| Atajos `j`/`k`/`x`/`Enter`/`?` y que no se disparen al escribir | (ninguno) | `prueba_spa_cola_busqueda.py` (2), `prueba_spa_casos.py` (2) | `prueba_casos.py` (2) |
-| Detalle, tomar y confirmar, cancelar, conflicto 409 | `GET /api/v1/alertas/{id}/detalle`, `POST .../transiciones` | `prueba_spa_detalle.py` (3) | `prueba_detalle.py` (1) |
-| Sankey y marcar mula; el agente no ve el botón | `GET /api/v1/red-mulas/{cuenta}/sankey`, `POST /api/v1/listas-riesgo` | `prueba_spa_sankey.py` (2) | `prueba_sankey.py` (2) |
-| Red de mulas, formulario, aprobar propuesta y dar de baja | `GET /api/v1/red-mulas/{cuenta}/grafo`, propuestas y baja | `prueba_spa_red_mulas.py` (3) | `prueba_red_mulas.py` (1) |
-| Búsqueda forense y CSV, monto con decimales | `GET /api/v1/transacciones`, `.../exportar.csv` | `prueba_spa_cola_busqueda.py` (2) | (contrato) |
-| Tablero del supervisor | `GET /api/v1/tablero`, `GET /api/v1/efectividad` | `prueba_spa_tablero_reglas.py`, `prueba_spa_login_permisos.py` | `prueba_permisos.py` |
-| Reglas y política: editar, 409, simular, versionar la política | `/api/v1/reglas`, `/api/v1/reglas/tipos`, `/api/v1/politica` | `prueba_spa_tablero_reglas.py` (4) | (contrato) |
-| Permisos: el agente no entra a tablero ni a reglas; salir y navegación por rol | `GET /api/v1/sesion` (`paginas`) | `prueba_spa_tablero_reglas.py`, `prueba_spa_cola_busqueda.py` | `prueba_permisos.py` |
-| Lote por cuenta destino: tomar, cancelar, escalar abre un caso, alerta nueva conserva la selección | `POST /api/v1/alertas/transiciones` | `prueba_spa_casos.py` (4) | `prueba_casos.py` (4) |
-| Página 404 propia | (ninguno) | `prueba_spa_cola_busqueda.py` | (no aplica) |
-| A qué interfaz le habla cada nivel | (ninguno) | `prueba_spa_login_permisos.py` | `prueba_login.py` |
+| Recorrido de la defensa | Endpoint de la SPA | E2E de la SPA (`pruebas/e2e/`) |
+|---|---|---|
+| Login: credencial buena, mala, anti redirección abierta, cookie HttpOnly | `POST/GET/DELETE /api/v1/sesion` | `prueba_spa_login_permisos.py` (4), `prueba_spa_panel.py` |
+| Tiempo real, vista por cuenta destino | `GET /api/v1/casos-destino` + canal JSON | `prueba_spa_panel.py` |
+| Tiempo real, vista por alerta, y la vista recordada | `GET /api/v1/alertas` + canal JSON | `prueba_spa_cola_busqueda.py` |
+| Atajos `j`/`k`/`x`/`Enter`/`?` y que no se disparen al escribir | (ninguno) | `prueba_spa_cola_busqueda.py` (2), `prueba_spa_casos.py` (2) |
+| Detalle, tomar y confirmar, cancelar, conflicto 409 | `GET /api/v1/alertas/{id}/detalle`, `POST .../transiciones` | `prueba_spa_detalle.py` (3) |
+| Sankey y marcar mula; el agente no ve el botón | `GET /api/v1/red-mulas/{cuenta}/sankey`, `POST /api/v1/listas-riesgo` | `prueba_spa_sankey.py` (2) |
+| Red de mulas, formulario, aprobar propuesta y dar de baja | `GET /api/v1/red-mulas/{cuenta}/grafo`, propuestas y baja | `prueba_spa_red_mulas.py` (3) |
+| Búsqueda forense y CSV, monto con decimales | `GET /api/v1/transacciones`, `.../exportar.csv` | `prueba_spa_cola_busqueda.py` (2) |
+| Tablero del supervisor | `GET /api/v1/tablero`, `GET /api/v1/efectividad` | `prueba_spa_tablero_reglas.py`, `prueba_spa_login_permisos.py` |
+| Reglas y política: editar, 409, simular, versionar la política | `/api/v1/reglas`, `/api/v1/reglas/tipos`, `/api/v1/politica` | `prueba_spa_tablero_reglas.py` (4) |
+| Permisos: el agente no entra a tablero ni a reglas; salir y navegación por rol | `GET /api/v1/sesion` (`paginas`) | `prueba_spa_tablero_reglas.py`, `prueba_spa_cola_busqueda.py` |
+| Lote por cuenta destino: tomar, cancelar, escalar abre un caso, alerta nueva conserva la selección | `POST /api/v1/alertas/transiciones` | `prueba_spa_casos.py` (4) |
+| Página 404 propia | (ninguno) | `prueba_spa_cola_busqueda.py` |
+| A qué interfaz le habla cada nivel | (ninguno) | `prueba_spa_login_permisos.py` |
 
 
 ## Politica por API y validadores sin re-sembrar (T-20, T-24, T-28)
@@ -1515,8 +1479,7 @@ python tareas.py e2e                    # o: pytest -m e2e -rs
 ```
 
 Necesitan el replica set arriba, `mongosh` en el PATH y el build de la SPA (`python
-tareas.py front`): el servidor principal sirve la SPA (T-67) y el respaldo HTMX corre en un
-segundo servidor para `pruebas/e2e/htmx/`. Corren solo con `-m e2e`: el
+tareas.py front`): el servidor principal sirve la SPA. Corren solo con `-m e2e`: el
 resto de las compuertas las deseleccionan (igual que `resiliencia`), asi que nunca
 aparecen como saltadas. Con `CENTINELA_EXIGIR_MONGO=1` (lo pone `tareas.py e2e` y el CI) la
 falta de Mongo es una falla, no un salto. Siembra, servidor y base se crean y se borran
@@ -1608,10 +1571,9 @@ pendiente), por eso se mide cada 2 s y no por evento.
 
 ### Aviso en el panel
 
-`/panel` incluye una region `role="status"` (`aria-live="polite"`) que se refresca con HTMX
-cada 10 s desde `GET /panel/rezago`. Ese fragmento no consulta la base: lee la ultima
-medicion del supervisor, igual que `/estado`; la SPA hace lo mismo con
-`GET /api/v1/deteccion/rezago`. El aviso aparece si los pendientes superan
+`/panel` incluye una region `role="status"` (`aria-live="polite"`) que la SPA refresca
+cada 10 s con `GET /api/v1/deteccion/rezago`. Esa lectura no consulta la base: lee la ultima
+medicion del supervisor, igual que `/estado`. El aviso aparece si los pendientes superan
 `deteccion.rezago_aviso_desde` (500) o el atraso supera
 `deteccion.rezago_aviso_atraso_segundos` (15), los dos en `config/centinela.yml`:
 
@@ -2253,15 +2215,14 @@ al recrearlo, a proposito.
 pagina con `total`, `limite`, `desplazamiento` y `elementos`, las mas recientes primero, filtro
 `estado_envio`, cada elemento con los datos de la alerta (`cliente_nombre`, `monto_crc`,
 `severidad`, `puntaje`; nulos si la alerta ya no existe). En la SPA, pantalla `/notificaciones`
-(entrada "Notificaciones" del menu, solo supervisor y administrador); el respaldo HTMX tiene la
-misma pagina mientras exista.
+(entrada "Notificaciones" del menu, solo supervisor y administrador).
 
 ### Pruebas
 
 - Unitarias: `prueba_correo.py` (armado, colones, filtro de severidad, SMTP real contra
   `pruebas/dobles/servidor_smtp.py`, un servidor SMTP en proceso) y `prueba_d2.py` (orden de
   escrituras, reprocesos, reintentos, descarte, resincronizacion, con `RepoNotificacionesFalso`).
-- Contrato: `prueba_notificaciones_api.py` (forma, paginacion, filtro, permisos, pagina HTMX).
+- Contrato: `prueba_notificaciones_api.py` (forma, paginacion, filtro, permisos).
 - Integracion con Mongo real (`-m mongo`): `prueba_d2_mongo.py` (una CRITICA produce notificacion
   y una ALTA no, ráfaga de 10, reanudar sin duplicar ni perder, pendiente retomada, token
   inservible, `invalidate`, puerto cerrado, servidor que rechaza, indice unico, validador, lifespan

@@ -1,7 +1,7 @@
 """Lecturas JSON del portal (T-61) con repositorios falsos. Sin Mongo.
 
-Cada prueba compara la respuesta JSON con lo que muestra la pagina HTMX equivalente o con
-la funcion pura que comparten: si las dos interfaces divergen, estas pruebas lo dicen.
+Cada prueba compara la respuesta JSON con lo que calculan las funciones puras del servidor
+(`app/api/detalle.py`, `casos.py`, `sankey.py`, `graficos.py`).
 """
 
 from __future__ import annotations
@@ -143,7 +143,7 @@ async def prueba_el_detalle_v2_explica_cada_regla_y_suma_el_puntaje(armar: Armar
     assert [f["codigo"] for f in filas] == ["R-01", "R-03", "R-05"]
     assert [f["acumulado"] for f in filas] == [35, 60, 75]
     assert detalle["puntaje"]["suma"] == 75
-    # La explicacion llega limpia, igual que en la pagina HTMX.
+    # La explicacion llega limpia.
     assert filas[0]["explicacion"] == "Monto 750000 supera 10 veces el promedio 45200"
     alcanzado = [c for c in detalle["puntaje"]["cortes"] if c["alcanzado"]]
     assert [c["severidad"] for c in alcanzado] == ["CRITICA"]

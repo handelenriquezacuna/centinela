@@ -15,7 +15,6 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
-import re
 from collections.abc import AsyncIterator, Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -92,7 +91,7 @@ async def http(base_listas: Any) -> AsyncIterator[AsyncClient]:
     os.environ["CENTINELA_MONGO__BASE"] = BASE_LISTAS
     obtener_ajustes.cache_clear()
     try:
-        aplicacion = crear_aplicacion("htmx")
+        aplicacion = crear_aplicacion()
         async with LifespanManager(aplicacion) as gestionada, AsyncClient(
             headers=encabezados_de("supervisor", "AGT-002"),
             transport=ASGITransport(app=gestionada.app),
@@ -353,19 +352,19 @@ async def prueba_marcar_desde_el_sankey_cambia_el_nodo_y_r07_dispara_en_la_sigui
     await insertar(_transaccion("TXN-041", mula, 0))
     assert "R-07" not in await _codigos(base_listas, "TXN-041")
 
-    antes = await http.get("/red-mulas/6033-9001")
-    assert antes.status_code == 200 and 'data-saltos="3"' in antes.text
-    assert re.search(rf'data-cuenta="{mula}"[^>]*data-en-lista="no"', antes.text)
-    assert "Marcar como mula" in antes.text
+    sankey = "/api/v1/red-mulas/6033-9001/sankey"
+    antes = await http.get(sankey)
+    assert antes.status_code == 200 and antes.json()["sankey"]["saltos"] == 3
+    cuentas = {c["cuenta"]: c for c in antes.json()["sankey"]["cuentas"]}
+    assert cuentas[mula]["en_lista"] is False
 
     marca = await http.post(
-        f"/red-mulas/6033-9001/mulas/{mula}",
-        content="motivo=Recibio+el+dinero+de+la+victima",
-        headers={"content-type": "application/x-www-form-urlencoded"},
+        "/api/v1/listas-riesgo",
+        json={"cuenta": mula, "motivo": "Recibio el dinero de la victima"},
     )
-    assert marca.status_code == 200
-    assert re.search(rf'data-cuenta="{mula}"[^>]*data-en-lista="si"', marca.text)
-    assert "quedó en lista de riesgo" in marca.text
+    assert marca.status_code == 201
+    despues = {c["cuenta"]: c for c in (await http.get(sankey)).json()["sankey"]["cuentas"]}
+    assert despues[mula]["en_lista"] is True
     entrada = await base_listas["listas_riesgo"].find_one({"cuenta": mula})
     assert entrada["motivo"] == "Recibio el dinero de la victima" and entrada["vigente"] is True
 

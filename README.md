@@ -44,14 +44,6 @@ tablero y reglas). `dev` vuelve a construirla si falta y avisa si quedó más vi
 Todo dentro de Docker (nginx sirve la SPA, construida en una etapa de Node, y reenvia a la
 API; son dos contenedores, `web` y `api`): `python tareas.py arriba --con-app`, y la misma URL.
 
-**Respaldo HTMX** (hasta el 2 de diciembre, T-68): el portal anterior, Jinja + HTMX,
-sigue disponible en un paso y sin tocar archivos:
-
-```
-CENTINELA_PORTAL__INTERFAZ=htmx python tareas.py dev          # macOS y Linux
-$env:CENTINELA_PORTAL__INTERFAZ="htmx"; python tareas.py dev   # Windows (PowerShell)
-```
-
 Generador de datos sintéticos, como CLI aparte (con Mongo arriba):
 
 ```

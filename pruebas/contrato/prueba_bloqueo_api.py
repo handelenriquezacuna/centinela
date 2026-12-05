@@ -92,21 +92,6 @@ async def prueba_el_mensaje_es_identico_para_clave_mala_cuenta_inexistente_y_blo
 
 
 @pytest.mark.asyncio
-async def prueba_el_login_del_portal_da_el_mismo_mensaje_y_estado_cuando_la_cuenta_esta_bloqueada(
-    http: AsyncClient,
-) -> None:
-    await _fallar(http, 5)
-
-    respuesta = await http.post(
-        "/login", data={"agente_id": "AGT-001", "contrasena": CONTRASENA}, follow_redirects=False
-    )
-
-    assert respuesta.status_code == 401
-    assert "demasiados intentos" in respuesta.text
-    assert "set-cookie" not in respuesta.headers
-
-
-@pytest.mark.asyncio
 async def prueba_un_acierto_antes_del_limite_reinicia_la_cuenta(
     http: AsyncClient, agentes: RepoAgentesFalso
 ) -> None:
